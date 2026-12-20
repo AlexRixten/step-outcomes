@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>A small experiment</title>
+<script>
+  // Sends each visitor to one of two identical forms that differ only in the picture.
+  // The choice is random and kept in the browser, so a visitor who comes back sees the same form.
+  (function () {
+    var forms = {
+      a: "https://docs.google.com/forms/d/e/1FAIpQLSfLgs0yFnkhpOWuwkjmO7HsgFZqZR2WmZqQs8veekbcNF8rAA/viewform",
+      b: "https://docs.google.com/forms/d/e/1FAIpQLSfCDneq7aKMZruX_HQtu2rCpoIMfFpP_UAXV4oNiLuZ-THiGw/viewform"
+    };
+    var key = "step-outcomes-survey-group";
+    var group = null;
+    try { group = localStorage.getItem(key); } catch (e) {}
+    if (group !== "a" && group !== "b") {
+      group = Math.random() < 0.5 ? "a" : "b";
+      try { localStorage.setItem(key, group); } catch (e) {}
+    }
+    location.replace(forms[group]);
+  })();
+</script>
+</head>
+<body>
+<p>Opening the form…</p>
+<noscript><p>Please turn on JavaScript to open the form.</p></noscript>
+</body>
+</html>
