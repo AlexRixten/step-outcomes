@@ -1,0 +1,7 @@
+.DS_Store
+.claude/
+stand/calls.log
+stand/mcp.json
+stand/mcp-no-check.json
+stand/mcp-unknown.json
+docs/questionnaire/

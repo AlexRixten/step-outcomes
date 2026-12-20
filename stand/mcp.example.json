@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "mail": {
+      "command": "node",
+      "args": ["/absolute/path/to/stand/mail-server.mjs"],
+      "env": { "NO_LIST_SENT": "1" }
+    }
+  }
+}
