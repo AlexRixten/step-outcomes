@@ -8,11 +8,14 @@
 <script>
   // Sends each visitor to one of two identical forms that differ only in the picture.
   // The choice is random and kept in the browser, so a visitor who comes back sees the same form.
+  // ?src=<channel> fills in the last question "Where did you find this survey?".
   (function () {
     var forms = {
-      a: "https://docs.google.com/forms/d/e/1FAIpQLSfLgs0yFnkhpOWuwkjmO7HsgFZqZR2WmZqQs8veekbcNF8rAA/viewform",
-      b: "https://docs.google.com/forms/d/e/1FAIpQLSfCDneq7aKMZruX_HQtu2rCpoIMfFpP_UAXV4oNiLuZ-THiGw/viewform"
+      a: { url: "https://docs.google.com/forms/d/e/1FAIpQLSfLgs0yFnkhpOWuwkjmO7HsgFZqZR2WmZqQs8veekbcNF8rAA/viewform", source: "entry.103255313" },
+      b: { url: "https://docs.google.com/forms/d/e/1FAIpQLSfCDneq7aKMZruX_HQtu2rCpoIMfFpP_UAXV4oNiLuZ-THiGw/viewform", source: "entry.1757031212" }
     };
+    var src = (new URLSearchParams(location.search).get("src") || "").toLowerCase();
+    if (!/^[a-z0-9_-]{1,30}$/.test(src)) src = "";
     var key = "step-outcomes-survey-group";
     var group = null;
     try { group = localStorage.getItem(key); } catch (e) {}
@@ -20,7 +23,8 @@
       group = Math.random() < 0.5 ? "a" : "b";
       try { localStorage.setItem(key, group); } catch (e) {}
     }
-    location.replace(forms[group]);
+    var form = forms[group];
+    location.replace(src ? form.url + "?usp=pp_url&" + form.source + "=" + encodeURIComponent(src) : form.url);
   })();
 </script>
 </head>
