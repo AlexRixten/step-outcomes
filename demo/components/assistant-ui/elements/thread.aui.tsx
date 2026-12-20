@@ -26,7 +26,7 @@ import { TooltipIconButton } from "@/components/assistant-ui/elements/tooltip-ic
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
-import { useFailedCallCount } from "@/components/unknown-outcome-ui";
+import { useUnsuccessfulCallCounts } from "@/components/unknown-outcome-ui";
 import { useDemoText } from "@/lib/use-demo-text";
 import {
   ActionBarMorePrimitive,
@@ -86,7 +86,7 @@ const DefaultToolGroup: FC<PropsWithChildren<{ group: ThreadGroupPart }>> = ({
 }) => {
   const [open, setOpen] = useState(false);
   const { tool } = useDemoText();
-  const failedCount = useFailedCallCount(group.indices);
+  const { interrupted, failed } = useUnsuccessfulCallCounts(group.indices);
 
   return (
     <ToolGroupRoot
@@ -98,13 +98,27 @@ const DefaultToolGroup: FC<PropsWithChildren<{ group: ThreadGroupPart }>> = ({
         count={group.indices.length}
         active={group.status.type === "running"}
         label={
-          failedCount > 0 ? (
+          interrupted + failed > 0 ? (
             // Seen while the list is collapsed: how many calls did not succeed.
-            // Which ones and what to do is in the summary below the list.
+            // Interrupted (no result) is amber, like "Result unknown" below the
+            // list; failed (the tool returned an error) is red. Which calls and
+            // what to do is in the summary below the list.
             <>
               {tool.calls(group.indices.length)}
-              {" · "}
-              <span className="text-destructive">{tool.failedCount(failedCount)}</span>
+              {interrupted > 0 && (
+                <>
+                  {" · "}
+                  <span className="text-amber-700 dark:text-amber-400">
+                    {tool.interruptedCount(interrupted)}
+                  </span>
+                </>
+              )}
+              {failed > 0 && (
+                <>
+                  {" · "}
+                  <span className="text-destructive">{tool.failedCount(failed)}</span>
+                </>
+              )}
             </>
           ) : undefined
         }

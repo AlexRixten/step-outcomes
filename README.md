@@ -6,7 +6,7 @@ This repository proposes one small rule: when a call that changes the outside wo
 
 | Today | Proposed |
 |---|---|
-| ![Today: the collapsed tool list says "2 tool calls", and a red banner says "Email API timed out"](docs/test-a-without-card.png) | ![Proposed: the collapsed tool list says "2 tool calls · 1 failed"; under it, "Result unknown: send_email. The request was sent, but no reply came. The email may have gone out. Check your Sent folder before you send it again." and "Not started: Add meeting to calendar"](docs/test-c-status-on-call.png) |
+| ![Today: the collapsed tool list says "2 tool calls", and a red banner says "Email API timed out"](docs/test-a-without-card.png) | ![Proposed: the collapsed tool list says "2 tool calls · 1 interrupted"; under it, "Result unknown: send_email. The request was sent, but no reply came. The email may have gone out. Check your Sent folder before you send it again." and "Not started: Add meeting to calendar"](docs/test-c-status-on-call.png) |
 
 ## What we saw
 
@@ -51,14 +51,14 @@ The demo uses a copy of the assistant-ui tool component from before "Failed tool
 
 - Three statuses per step: done, not started, result unknown. Result unknown means the request was sent and no result came back, so repeating the step may not be safe.
 - The harness that runs the tools sets the status, not the model. The model gives only step labels.
-- The tool list stays as it is. Its collapsed header counts the calls that did not succeed ("1 failed"), and right under it the interface names each call with an unknown result, says what to check, and lists the steps that never started. People rarely open the tool list, so nothing that matters is hidden inside it.
+- The tool list stays as it is. Its collapsed header counts the calls that did not succeed: "1 interrupted" in amber for a call with no result, "1 failed" in red for a call whose tool returned an error. Right under it the interface names each call with an unknown result, says what to check, and lists the steps that never started. People rarely open the tool list, so nothing that matters is hidden inside it.
 - The report uses existing AG-UI events: an `ACTIVITY_SNAPSHOT` with its own `activityType`. No new event type.
 - Everything runs locally, for free, with no API keys.
 
 ## Open
 
 - A short survey with more people: the "Today" screen against the proposal.
-- Whether "1 failed" in the header outweighs "result unknown" under it. If people still answer "not sent", the header should say "1 with no reply" instead.
+- Whether people read "1 interrupted" in the header as "not sent". If they do, the header should say "1 with no reply" instead.
 - How the harness holds back a repeat of a call with an unknown result until the person confirms. Passing the status to the model changes its reports, but not whether it resends on "retry".
 - How to mark which tools change the outside world. A read can be repeated safely; a send cannot.
 - How the status survives a page reload and reaches the agent on the next run, so that it does not resend by itself. AG-UI activity messages do not travel back to the agent.

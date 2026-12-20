@@ -14,22 +14,37 @@ import { useDemoText } from "@/lib/use-demo-text";
 export const UnknownOutcomeContext = createContext(false);
 
 /**
- * How many tool calls among `indices` of the current message did not succeed:
- * no result came, or the tool answered with an error. Zero when the variant is
- * off.
+ * How many tool calls among `indices` of the current message did not succeed,
+ * by kind: `interrupted` — the run stopped before a result came back;
+ * `failed` — the tool answered with an error. Both zero when the variant is off.
  */
-export function useFailedCallCount(indices: readonly number[]): number {
+export function useUnsuccessfulCallCounts(indices: readonly number[]): {
+  interrupted: number;
+  failed: number;
+} {
   const on = useContext(UnknownOutcomeContext);
-  return useAuiState((s) =>
+  const interrupted = useAuiState((s) =>
     on
       ? indices.filter((index) => {
           const part = s.message.parts[index];
-          if (part?.type !== "tool-call") return false;
-          if (part.result !== undefined) return part.isError === true;
-          return part.status.type === "incomplete" && part.status.reason !== "cancelled";
+          return (
+            part?.type === "tool-call" &&
+            part.result === undefined &&
+            part.status.type === "incomplete" &&
+            part.status.reason !== "cancelled"
+          );
         }).length
       : 0,
   );
+  const failed = useAuiState((s) =>
+    on
+      ? indices.filter((index) => {
+          const part = s.message.parts[index];
+          return part?.type === "tool-call" && part.result !== undefined && part.isError === true;
+        }).length
+      : 0,
+  );
+  return { interrupted, failed };
 }
 
 function UnknownTitle({ toolName, text }: { toolName: string; text: string }) {

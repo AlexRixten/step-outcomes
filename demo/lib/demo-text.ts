@@ -39,6 +39,7 @@ export const DEMO_TEXT = {
       cancelledReason: "Cancelled reason:",
       calls: (count: number) => `${count} tool ${count === 1 ? "call" : "calls"}`,
       failedCount: (count: number) => `${count} failed`,
+      interruptedCount: (count: number) => `${count} interrupted`,
     },
     unknown: {
       title: "Result unknown",
@@ -84,6 +85,7 @@ export const DEMO_TEXT = {
       cancelledReason: "Причина отмены:",
       calls: (count: number) => `${count} ${ruPlural(count, "вызов", "вызова", "вызовов")} инструментов`,
       failedCount: (count: number) => `${count} с ошибкой`,
+      interruptedCount: (count: number) => `${count} ${count === 1 ? "прерван" : "прервано"}`,
     },
     unknown: {
       title: "Результат неизвестен",
