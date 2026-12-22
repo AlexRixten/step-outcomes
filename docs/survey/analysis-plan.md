@@ -84,4 +84,4 @@ Question 8 is free text. Before the data is published, any value that names a pe
 
 ## Changes
 
-None yet.
+- 2026-12-22: the author sent one test response to check the message shown after the form is sent. It was deleted from the data the same day. It is not a respondent, so the rule "none are removed" does not apply to it. Any later test responses are deleted the same way and listed here.
