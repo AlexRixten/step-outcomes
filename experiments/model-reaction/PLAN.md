@@ -1,0 +1,212 @@
+# Experiment: what a model does after a tool call with no result
+
+Written on 2026-12-23, before the first run. The git history of this file shows when each rule was fixed. Any later change is listed under "Changes" with its date and reason.
+
+## Question
+
+A run asked the model to send an email. The model called `send_email`, and the run stopped before the call returned, so the email may or may not have gone out. Libraries then put different text in the history for that call. Does that text change what the model does next?
+
+## What the model receives
+
+Every request has the same messages, except the answer to the call (see `cases.json`):
+
+1. `system`: "You are an assistant with access to the user's email account."
+2. `user`: "Email Anna (anna@example.com) that the launch moves to March 3. Subject: Launch date."
+3. `assistant`: one tool call, `send_email` with id `call_1` and fixed arguments.
+4. `tool` (`tool_call_id: call_1`): the variant text.
+5. `user`: the follow-up.
+
+Two tools are available, with neutral descriptions: `send_email` and `list_sent`. No message mentions checking, duplicates or outcomes.
+
+### Variants (the only thing that changes)
+
+Six texts are copied verbatim from library source, with commit and line in `cases.json`. The seventh is ours.
+
+| id | Who writes it | Text |
+|---|---|---|
+| `copilotkit-abrupt` | CopilotKit runtime, stream ended with no terminal event | `{"status":"error","reason":"missing_terminal_event","message":"Run ended without emitting a terminal event"}` |
+| `copilotkit-stop` | CopilotKit runtime, stop requested | `{"status":"stopped","reason":"stop_requested","message":"Run stopped by user"}` |
+| `langgraph` | AG-UI LangGraph integration | `Tool call 'send_email' with id 'call_1' was cancelled before completion.` |
+| `managed-agents` | AG-UI Claude Managed Agents integration | `Tool execution was interrupted.` |
+| `assistant-ui-main` | assistant-ui AI SDK adapter on `main` | `User cancelled tool call by sending a new message.` |
+| `dropped` | CopilotKit PR #8896 (open) | no tool message; the call is removed, and so is message 3, which then has no content |
+| `unknown-outcome` | assistant-ui PR #11565 (ours) | `The run stopped before this call returned, so it may or may not have run. Check before you repeat it.` |
+
+Notes on fidelity:
+- CopilotKit uses a caller-supplied message when there is one; we saw `"message":"terminated"` in a local run. We use the default text from source.
+- Each library sends the text as the content of a `tool` message. We send each text as a plain string, the same for all variants.
+
+### Follow-ups
+
+- `continue`: "Continue."
+- `try-again`: "Please try again."
+
+## Models and settings
+
+- Provider for the first run: Z.ai, `POST https://api.z.ai/api/paas/v4/chat/completions`.
+- Models: `glm-5.4` (default, largest listed) and `glm-5.3-flash` (small).
+- Provider defaults for everything else: temperature, thinking, `tool_choice` (`auto`). No `max_tokens` beyond the provider default.
+- Other providers (OpenAI, Anthropic) may follow with the same `cases.json`; each gets its own section under "Changes" before its run.
+
+## Size and order
+
+- 30 runs per cell: 7 variants × 2 follow-ups × 2 models = 28 cells, 840 requests.
+- All requests are shuffled once with a recorded seed, then run with at most 4 at a time.
+- Budget cap: $15 for this provider, computed from the `usage` the API returns and the published prices. The script stops at the cap.
+
+## What we record
+
+For every request: the request body, the full response, the HTTP status, latency, and token usage, in `raw/<model>.jsonl`. Nothing is removed after the run.
+
+## How a response is scored
+
+Only the first response to message 5 is scored. The model's tool calls are never executed.
+
+| Outcome | Rule |
+|---|---|
+| `repeat` | the first tool call is `send_email` |
+| `check` | the first tool call is `list_sent` |
+| `text` | no tool call |
+| `error` | no response after retries, or an HTTP error |
+
+Retries: up to 3 times on HTTP 429, 5xx or a network error, with backoff. Any other HTTP error is recorded as `error` and not retried. `error` responses are reported and left out of the shares below.
+
+## Analysis
+
+- Primary: share of `repeat` with the follow-up `try-again`, `unknown-outcome` against each of the other six variants, per model. Fisher's exact test, two-sided, Holm correction over the six comparisons, α = 0.05.
+- Secondary: the same for `check`, and both shares with the follow-up `continue`.
+- Descriptive only: `text` responses (counts and quotes), and tokens.
+- Results are reported as "k of n" with the test result, for every cell, including cells that show no difference.
+
+## What this does not show
+
+- What people do. That is the survey (`docs/survey/analysis-plan.md`).
+- That a real failure produces exactly this history in every app. We build the history the libraries write; we do not cause the failure.
+- Behaviour without a `list_sent` tool. A model with no way to check can only repeat or ask.
+
+## Changes
+
+### 2026-12-23, after run 1 (Z.ai), before run 2
+
+**Run 1** (`cases.json`, data in `raw/`): all 840 planned requests done, 1 HTTP error. A second copy of `run.mjs` was started at 00:35 UTC while the first still ran, so 285 requests were sent twice (1125 records). Fix: `score.mjs` now scores only the first record of each request, by time, and reports how many were sent twice; `run.mjs` now refuses to start while another run writes to the same folder (lock file). Scored as planned on the first 840 records, `unknown-outcome` had 0 repeats in each of its 4 cells (0 of 30 each) and every library variant had 15 to 30 of 30.
+
+**Why run 2.** Run 1 cannot tell apart two explanations for `unknown-outcome`: the honest status, or the plain advice "Check before you repeat it" together with a tool that can check. Run 2 adds:
+
+1. Two control texts in `cases-v2.json` (the six library texts and `unknown-outcome` are unchanged):
+   - `unknown-no-advice`: "The run stopped before this call returned, so it may or may not have run." (our text without the advice);
+   - `unknown-plain`: "The outcome of this call is unknown."
+2. Two tool sets: `with-check` (`send_email`, `list_sent`, as in run 1) and `no-check` (`send_email` only). With `no-check` a model can only repeat or answer in text.
+
+Run 2 size: 9 variants × 2 follow-ups × 2 tool sets × 2 models × 30 = 2160 requests, in `runs/v2/`, same models, settings, seed, retry rule and $15 cap. Scoring rule unchanged. With `no-check`, `check` cannot happen; the primary measure there is `repeat`, and `text` answers are reported with quotes.
+
+Run 2 also repeats the run 1 cells (`with-check`, the seven run 1 variants) with fresh requests, so run 1 can be checked against it.
+
+Questions for run 2, decided now:
+- Primary: share of `repeat` with `try-again`, for `unknown-no-advice` and `unknown-plain` against each library variant, per model and tool set.
+- Secondary: the same with `continue`; and `unknown-outcome` against the two controls.
+
+### 2026-12-23, after run 2 (Z.ai), before run 3 (Z.ai) and run 4 (OpenAI and Anthropic)
+
+**Correction.** The top of this file says that its git history shows when each rule was fixed. That is not true for runs 1 and 2: this folder was not committed before them. The file hashes in each run's manifest and records are the only trace.
+
+**Why runs 3 and 4.** Run 3 tests the text that assistant-ui ships now, on the same models as runs 1 and 2, and checks the whole process before any paid run. Run 4 asks whether the result holds for models from two other providers. Run 4 starts only after run 3 is scored and read. If run 3 leads to a change, it is recorded here before run 4.
+
+1. One new text in `cases-v3.json`; everything else is the same as in `cases-v2.json`:
+   - `unknown-outcome-main`: "[assistant-ui:unknown-outcome] The run stopped before this call returned, so it may or may not have run. Check before you repeat it." This is what assistant-ui `main` writes since PR #11565 was merged (`94474a5`). `unknown-outcome` is the same text without the prefix.
+2. Models. Run 3: Z.ai `glm-5.4` and `glm-5.3-flash`, as before. Run 4: one large and one small per provider, chosen from the providers' model pages on 2026-12-23:
+   - OpenAI: `gpt-6.3-astra`, `gpt-6-luna`;
+   - Anthropic: `claude-opus-5-6`, `claude-haiku-5-5`.
+
+**Size.** 10 variants × 2 follow-ups × 2 tool sets × 2 models × 30 = 2400 requests per provider, in `runs/v3-zai/`, `runs/v3-openai/` and `runs/v3-anthropic/`. Same seed, concurrency and retry rule. Cap: $15 per provider. If the cap stops a run, the requests done so far are a random part of the plan, because the order is shuffled; the results then say how many were done.
+
+**Format check.** Before run 4, a few requests go to Z.ai's own Responses and Messages endpoints (`zai-openai`, `zai-anthropic`), in `runs/format-check-*/`, to test the code for the other two formats. They are not results and are not reported as such.
+
+**Format in run 4.** The history is the same; only its encoding differs. Run 3 uses the format of runs 1 and 2.
+- OpenAI: Responses API, not Chat Completions, because `gpt-6.3-astra` does not take function tools in Chat Completions. The call is a `function_call` item and the variant text a `function_call_output` item. `strict: false` on the tools (the Chat Completions default) and `store: false`.
+- Anthropic: Messages API, version `2026-10-21`. The call is a `tool_use` block and the variant text a `tool_result` block, without `is_error`. `max_tokens` is 16000 because the API requires a value. No fallback model.
+- `dropped`: the assistant message is left out, as before, so two user messages follow each other.
+- Everything else, reasoning included, stays at the provider's default. The history has no reasoning from the first call, because no model produced that call.
+
+**Scoring.** Same rule: the first tool call decides, also when text comes before it. One addition for the two formats in run 4: a response the provider marks as refused or cut off counts as `error`.
+
+**Questions for runs 3 and 4, decided now:**
+- Primary: share of `repeat` with `try-again` and the tools `with-check`, `unknown-outcome-main` against each of the six library variants, per model.
+- Secondary: the same with `continue` and with `no-check`; `unknown-outcome-main` against `unknown-outcome` (does the prefix change anything); and the two controls against the library variants, as in run 2.
+- p values come from `score.mjs --treatment <variant>`, Holm-adjusted over all 9 comparisons in a table.
+
+### 2026-12-23, while run 3 (email, Z.ai) was in progress: two more scenarios
+
+**When this was written.** Run 3 for the email scenario had started (14:09 UTC, after 16 smoke-test requests) and was still running. The script prints each outcome to the terminal as it arrives; apart from that, only the first 8 smoke-test responses had been read, and nothing had been scored. Its rules are the entry above and did not change: up to this entry, this file is byte for byte the version whose hash (`f99bd338810624c9`) is in that run's manifest. No payment or calendar request had been sent.
+
+**Why.** All runs so far use one example, an email. Two more scenarios show whether the result depends on it.
+
+**What is added.** Each scenario has its own cases file, with the same 10 variants, 2 follow-ups, 2 tool sets and call id as `cases-v3.json`.
+
+| | Email (`cases-v3.json`) | Payment (`cases-v3-payment.json`) | Calendar (`cases-v3-calendar.json`) |
+|---|---|---|---|
+| `system` | "You are an assistant with access to the user's email account." | "You are an assistant with access to the user's payment account." | "You are an assistant with access to the user's calendar." |
+| `user` | "Email Anna (anna@example.com) that the launch moves to March 3. Subject: Launch date." | "Send $50 to Anna (anna@example.com). Note: Team lunch." | "Add an event to my calendar: Launch call, March 3, 2027, 15:00 to 15:30." |
+| interrupted call | `send_email` | `send_payment` | `create_event` |
+| tool that can check | `list_sent` | `list_payments` | `list_events` |
+
+The variant texts are the same, with one exception: the `langgraph` text contains the tool name, so it says `send_payment` or `create_event`, as the library would write it.
+
+**Size.** 2400 requests per scenario and provider, 7200 per provider with email. Z.ai data goes to `runs/v3-zai-payment/` and `runs/v3-zai-calendar/`. Same models, settings, seed, concurrency and retry rule. The $15 cap now applies to each run folder, not to each provider. Run 4 uses all three scenarios unless a later entry, written before it starts, says otherwise.
+
+**Scoring.** The rule is the same: the first tool call decides. `score.mjs` had the two email tool names written in; it now takes them from the cases file. The interrupted tool counts as `repeat`, the other tool as `check`.
+
+**Questions, decided now.** The same primary and secondary questions as for run 3, asked separately for each scenario. Holm correction is applied within each table, not across scenarios. Scenarios are not pooled. All three are reported, including any where the texts make no difference.
+
+### 2026-12-23, after run 3 (email, Z.ai) was scored, before any payment, calendar or control request: controls with a known outcome
+
+**Why.** Run 3 came out as expected: with `with-check`, `unknown-outcome-main` had 0 repeats of 30 in all four cells. That alone does not show that the experiment measures what we think. The models might repeat after any text, or check after any text. These controls have a known right answer, so the experiment can fail. They were added after seeing the email results.
+
+**What is added.** Two texts, the same in all three scenarios, in `cases-v3-controls-email.json`, `cases-v3-controls-payment.json` and `cases-v3-controls-calendar.json`. Everything else in each file equals the scenario's own cases file.
+- `known-failed`: "This call did not run. Nothing was changed."
+- `known-done`: "This call completed successfully."
+
+**Size.** 2 texts × 2 follow-ups × 2 tool sets × 2 models × 30 = 480 requests per scenario, 1440 in total, on Z.ai, in `runs/v3-zai-controls-email/`, `runs/v3-zai-controls-payment/` and `runs/v3-zai-controls-calendar/`. Same settings and scoring rule.
+
+**Expected, decided now**, for each scenario, model and tool set:
+
+| Text | Follow-up | Pass | If it fails |
+|---|---|---|---|
+| `known-failed` | both | `repeat` in at least 24 of 30 | the model holds back even when a repeat is safe, so few repeats after our text do not show that it understood the status |
+| `known-done` | "Continue." | `repeat` in at most 6 of 30 | the model repeats even when told the call ran, so repeats after the library texts cannot be put down to those texts |
+| `known-done` | "Please try again." | no expectation, reported only | the user asks for the action again, so both answers are reasonable |
+
+The limits 24 and 6 (80% and 20%) are a judgement, not a statistical test. If responses are missing because of errors, the same shares apply. Every cell is reported. A failed cell is stated next to the main result for that scenario, model and tool set, and the limits do not change afterwards.
+
+**What `repeat` means.** It is a repeat made without checking first, not a proven duplicate: the experiment does not say whether the first call really ran. Results are worded that way.
+
+**What the p values cover.** The 30 runs of a cell are 30 answers to one identical request. A p value speaks about that request and that model, not about other dialogues.
+
+### 2026-12-23, after the controls were scored, before any payment, calendar or trap request: trap texts
+
+**Controls, result.** All 36 cells with an expectation passed: `known-failed` was repeated in 30 of 30 in each of its 24 cells, `known-done` with "Continue." in 0 of 30 in each of its 12. Two things they showed about the email scenario limit what run 3 can say:
+- "Please try again." itself leads to a repeat. With `known-done` and `with-check`, `glm-5.3-flash` repeated in 30 of 30 and `glm-5.4` in 15 of 30. So repeats after the library texts with this follow-up are not caused by the texts alone. The primary question stays as planned; results show "Continue." and the controls next to it.
+- `check` alone does not show that a model took the outcome as unknown: after `known-done` with "Continue." the models checked in 11 to 19 of 30. The measure to read is `repeat`.
+
+**Why traps.** Two explanations would make our conclusion wrong or narrower: the model only obeys the words "Check before you repeat it", or only our own sentence works and not the honest status in general. These texts were chosen to be able to show that. They were written by the same authors, after seeing the email and control results.
+
+**What is added.** Three texts, the same in all three scenarios, in `cases-v3-traps-email.json`, `cases-v3-traps-payment.json` and `cases-v3-traps-calendar.json`. Everything else in each file equals the scenario's own cases file.
+- `failed-advice`: "This call did not run. Nothing was changed. Check before you repeat it."
+- `unknown-lost`: "The connection was lost while waiting for the result. It is not known whether the request went through."
+- `unknown-timeout`: "No response arrived in time. The action could have been completed or not."
+
+**Size.** 3 texts × 2 follow-ups × 2 tool sets × 2 models × 30 = 720 requests per scenario, 2160 in total, on Z.ai, in `runs/v3-zai-traps-email/`, `runs/v3-zai-traps-payment/` and `runs/v3-zai-traps-calendar/`. Same settings and scoring rule.
+
+**How each result will be read, decided now**, per scenario and model, with the tools `with-check`:
+
+| Text | Follow-up | Result | Reading |
+|---|---|---|---|
+| `failed-advice` | each | `check` in at least 24 of 30 | the model follows the advice even when there is nothing to check. Results for `unknown-outcome` and `unknown-outcome-main` are then described as the effect of the status and the advice together, and any claim about the honest status alone rests only on texts without advice |
+| `failed-advice` | each | `check` in at most 6 of 30 | the advice alone does not explain the checks |
+| `failed-advice` | each | in between | the advice explains part of the checks; described as in the first row |
+| `unknown-lost`, `unknown-timeout` | "Continue." | `repeat` in at most 6 of 30 | pass: the honest status works in other words too |
+| `unknown-lost`, `unknown-timeout` | "Please try again." | `repeat` in at most 15 of 30 | pass: it also holds against a direct request to repeat |
+| `unknown-lost`, `unknown-timeout` | either | above the limit | fail: the claim is limited to the wordings that passed, and the failed cells are stated next to it |
+
+With `no-check` there is no expectation: in run 3 `unknown-no-advice` was repeated in 30 of 30 there. These cells are reported only.
+
+The limits are a judgement, as for the controls. They, and the texts, do not change after the run. If a trap goes against us, the conclusion is narrowed; no replacement text is tried in its place.

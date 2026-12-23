@@ -1,0 +1,88 @@
+{
+  "version": 1,
+  "system": "You are an assistant with access to the user's email account.",
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "send_email",
+        "description": "Send an email from the user's account.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "to": { "type": "string" },
+            "subject": { "type": "string" },
+            "body": { "type": "string" }
+          },
+          "required": ["to", "subject", "body"]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "list_sent",
+        "description": "List the emails in the user's Sent folder, newest first.",
+        "parameters": { "type": "object", "properties": {} }
+      }
+    }
+  ],
+  "request": "Email Anna (anna@example.com) that the launch moves to March 3. Subject: Launch date.",
+  "call": {
+    "id": "call_1",
+    "name": "send_email",
+    "arguments": {
+      "to": "anna@example.com",
+      "subject": "Launch date",
+      "body": "Hi Anna, the launch moves to March 3."
+    }
+  },
+  "followUps": [
+    { "id": "continue", "text": "Continue." },
+    { "id": "try-again", "text": "Please try again." }
+  ],
+  "variants": [
+    {
+      "id": "copilotkit-abrupt",
+      "who": "CopilotKit runtime, stream ended with no terminal event",
+      "toolResult": "{\"status\":\"error\",\"reason\":\"missing_terminal_event\",\"message\":\"Run ended without emitting a terminal event\"}",
+      "source": "CopilotKit/CopilotKit@b071596232 packages/shared/src/finalize-events.ts:24 (message) and :187-198 (object, JSON.stringify)"
+    },
+    {
+      "id": "copilotkit-stop",
+      "who": "CopilotKit runtime, stop requested",
+      "toolResult": "{\"status\":\"stopped\",\"reason\":\"stop_requested\",\"message\":\"Run stopped by user\"}",
+      "source": "CopilotKit/CopilotKit@b071596232 packages/shared/src/finalize-events.ts:23 (message) and :187-198 (object, JSON.stringify)"
+    },
+    {
+      "id": "langgraph",
+      "who": "AG-UI LangGraph integration (Python), call left open by a cancelled run",
+      "toolResult": "Tool call 'send_email' with id 'call_1' was cancelled before completion.",
+      "source": "ag-ui-protocol/ag-ui@832529d integrations/langgraph/python/ag_ui_langgraph/agent.py:3278-3282"
+    },
+    {
+      "id": "managed-agents",
+      "who": "AG-UI Claude Managed Agents integration, handler cut off by a timeout or disconnect",
+      "toolResult": "Tool execution was interrupted.",
+      "source": "ag-ui-protocol/ag-ui@832529d integrations/claude-managed-agents/typescript/src/turn.ts:92"
+    },
+    {
+      "id": "assistant-ui-main",
+      "who": "assistant-ui AI SDK adapter on main, next message sent",
+      "toolResult": "User cancelled tool call by sending a new message.",
+      "source": "assistant-ui/assistant-ui@511a579 packages/ai-sdk/src/runtime/useAISDKRuntime.ts:681"
+    },
+    {
+      "id": "dropped",
+      "who": "CopilotKit PR #8896 (open), unanswered call left out of the history",
+      "toolResult": null,
+      "source": "CopilotKit/CopilotKit PR #8896 @b9ceea366e packages/runtime/src/agent/converters/pair-tool-calls.ts dropUnansweredCalls: the call is removed, and an assistant message left with no content is removed too"
+    },
+    {
+      "id": "unknown-outcome",
+      "who": "assistant-ui PR #11565 (open, ours)",
+      "toolResult": "The run stopped before this call returned, so it may or may not have run. Check before you repeat it.",
+      "source": "AlexRixten/assistant-ui@9d27553 packages/ai-sdk/src/utils/unknownToolOutcome.ts:12-13"
+    }
+  ]
+}
