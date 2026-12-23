@@ -264,6 +264,37 @@ async function call(job) {
   return { status: 0, attempt: 4, networkError: lastError, body };
 }
 
+// One finished request for the terminal: scenario, model, the whole dialogue, tool calls, budget.
+const bold = (s) => (process.stdout.isTTY ? `\x1b[1m${s}\x1b[0m` : s);
+function describe(job, record) {
+  const reply = readResponse(record);
+  const check = cases.check ?? cases.tools.map((t) => t.function.name).find((name) => name !== cases.call.name);
+  const outcome =
+    record.status !== 200 ? `ERROR ${record.networkError ?? `HTTP ${record.status}`}`
+    : !reply.ok ? "ERROR refused or cut off"
+    : !reply.tool ? "TEXT (no tool call)"
+    : reply.tool === cases.call.name ? "REPEAT (without checking)"
+    : reply.tool === check ? "CHECK"
+    : "OTHER TOOL";
+  const line = (label, text) => `  ${label.padEnd(10)}${String(text).trim().replace(/\n/g, `\n${" ".repeat(12)}`)}`;
+  const dialogue = buildMessages(job.variant, job.followUp).map((m) =>
+    m.role === "tool" ? line("result", m.content)
+    : m.tool_calls ? line("model", m.tool_calls.map((c) => `calls ${c.function.name}(${c.function.arguments})`).join("\n"))
+    : line(m.role, m.content));
+  return [
+    "",
+    bold(`[${finished}/${todo.length}] ${cases.title ?? cases.call.name} | ${job.model} | run ${job.rep}`),
+    line("text id", job.variant.id + (job.variant.toolResult === null ? " (the call is left out of the history)" : "")),
+    line("tools", toolsFor(job.toolset).map((t) => t.function.name).join(", ")),
+    ...dialogue,
+    "  --- answer",
+    ...(reply.text.trim() ? [line("model", reply.text)] : []),
+    ...reply.calls.map(([name, args]) => line("model", `calls ${name}(${args ?? ""})`)),
+    line("outcome", bold(outcome)),
+    line("budget", `$${spent.toFixed(4)} of $${budget} in this folder`),
+  ].join("\n");
+}
+
 let index = 0;
 let finished = 0;
 let stoppedByBudget = false;
@@ -287,9 +318,7 @@ async function worker() {
     appendFileSync(rawFile(job.model), JSON.stringify(record) + "\n");
     spent += cost(job.model, result.response?.usage);
     finished++;
-    const reply = readResponse(record);
-    const first = result.status !== 200 ? `HTTP ${result.status}` : !reply.ok ? "not finished" : reply.tool ?? "text";
-    console.log(`[${finished}/${todo.length}] ${job.key} -> ${first}  ($${spent.toFixed(4)})`);
+    console.log(describe(job, record));
     if (spent >= budget) {
       stoppedByBudget = true;
       console.log(`Budget of $${budget} reached. Stopping; start again later to continue.`);

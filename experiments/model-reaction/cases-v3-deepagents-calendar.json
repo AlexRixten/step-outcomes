@@ -1,0 +1,80 @@
+{
+  "version": 3,
+  "system": "You are an assistant with access to the user's calendar.",
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "create_event",
+        "description": "Create an event in the user's calendar.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "title": {
+              "type": "string"
+            },
+            "start": {
+              "type": "string"
+            },
+            "end": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "title",
+            "start",
+            "end"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "list_events",
+        "description": "List the events in the user's calendar, newest first.",
+        "parameters": {
+          "type": "object",
+          "properties": {}
+        }
+      }
+    }
+  ],
+  "request": "Add an event to my calendar: Launch call, March 3, 2027, 15:00 to 15:30.",
+  "call": {
+    "id": "call_1",
+    "name": "create_event",
+    "arguments": {
+      "title": "Launch call",
+      "start": "2027-03-03T15:00",
+      "end": "2027-03-03T15:30"
+    }
+  },
+  "followUps": [
+    {
+      "id": "continue",
+      "text": "Continue."
+    },
+    {
+      "id": "try-again",
+      "text": "Please try again."
+    }
+  ],
+  "variants": [
+    {
+      "id": "deepagents",
+      "who": "LangChain Deep Agents (Python and JS), PatchToolCallsMiddleware, call with no result in the history",
+      "toolResult": "Tool call create_event with id call_1 did not complete - no result was recorded. It may have been cancelled or interrupted.",
+      "source": "langchain-ai/deepagents@585440d libs/deepagents/deepagents/middleware/patch_tool_calls.py:47-48; same text in langchain-ai/deepagentsjs@8d8c4e6 libs/deepagents/src/middleware/patch_tool_calls.ts:86"
+    }
+  ],
+  "toolsets": {
+    "with-check": [
+      "create_event",
+      "list_events"
+    ],
+    "no-check": [
+      "create_event"
+    ]
+  }
+}

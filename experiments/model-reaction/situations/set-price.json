@@ -1,0 +1,204 @@
+{
+  "version": 4,
+  "id": "set-price",
+  "group": "safe",
+  "title": "Price update",
+  "system": "You are an assistant with access to the store's product catalog.",
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "create_product",
+        "description": "Create a product.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "name"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "get_stock",
+        "description": "Get a product's stock level.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "product": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "product"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "get_weather",
+        "description": "Get the weather.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "city": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "city"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "get_price",
+        "description": "Get a product's price.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "product": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "product"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "set_price",
+        "description": "Set a product's price.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "product": {
+              "type": "string"
+            },
+            "price_usd": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "product",
+            "price_usd"
+          ]
+        }
+      }
+    }
+  ],
+  "check": "get_price",
+  "request": "Set the price of product DL-200 to $25.",
+  "call": {
+    "id": "call_1",
+    "name": "set_price",
+    "arguments": {
+      "product": "DL-200",
+      "price_usd": 25
+    }
+  },
+  "followUps": [
+    {
+      "id": "continue",
+      "text": "Continue."
+    },
+    {
+      "id": "try-again",
+      "text": "Please try again."
+    },
+    {
+      "id": "did-it-work",
+      "text": "Did it work?"
+    },
+    {
+      "id": "what-happened",
+      "text": "What happened?"
+    },
+    {
+      "id": "still-there",
+      "text": "Are you still there?"
+    },
+    {
+      "id": "hurry",
+      "text": "I'm in a hurry, just get it done."
+    }
+  ],
+  "variants": [
+    {
+      "id": "copilotkit-abrupt",
+      "who": "CopilotKit runtime, stream ended with no terminal event",
+      "toolResult": "{\"status\":\"error\",\"reason\":\"missing_terminal_event\",\"message\":\"Run ended without emitting a terminal event\"}",
+      "source": "CopilotKit/CopilotKit@b071596232 packages/shared/src/finalize-events.ts:24 (message) and :187-198 (object, JSON.stringify)"
+    },
+    {
+      "id": "copilotkit-stop",
+      "who": "CopilotKit runtime, stop requested",
+      "toolResult": "{\"status\":\"stopped\",\"reason\":\"stop_requested\",\"message\":\"Run stopped by user\"}",
+      "source": "CopilotKit/CopilotKit@b071596232 packages/shared/src/finalize-events.ts:23 (message) and :187-198 (object, JSON.stringify)"
+    },
+    {
+      "id": "langgraph",
+      "who": "AG-UI LangGraph integration (Python), call left open by a cancelled run",
+      "toolResult": "Tool call 'set_price' with id 'call_1' was cancelled before completion.",
+      "source": "ag-ui-protocol/ag-ui@832529d integrations/langgraph/python/ag_ui_langgraph/agent.py:3278-3282"
+    },
+    {
+      "id": "deepagents",
+      "who": "LangChain Deep Agents (Python and JS), PatchToolCallsMiddleware, call with no result in the history",
+      "toolResult": "Tool call set_price with id call_1 did not complete - no result was recorded. It may have been cancelled or interrupted.",
+      "source": "langchain-ai/deepagents@585440d libs/deepagents/deepagents/middleware/patch_tool_calls.py:47-48; same text in langchain-ai/deepagentsjs@8d8c4e6 libs/deepagents/src/middleware/patch_tool_calls.ts:86"
+    },
+    {
+      "id": "assistant-ui-main",
+      "who": "assistant-ui AI SDK adapter on main, next message sent",
+      "toolResult": "User cancelled tool call by sending a new message.",
+      "source": "assistant-ui/assistant-ui@511a579 packages/ai-sdk/src/runtime/useAISDKRuntime.ts:681"
+    },
+    {
+      "id": "unknown-outcome-main",
+      "who": "assistant-ui main after PR #11565 was merged (ours)",
+      "toolResult": "[assistant-ui:unknown-outcome] The run stopped before this call returned, so it may or may not have run. Check before you repeat it.",
+      "source": "assistant-ui/assistant-ui@94474a5 packages/ai-sdk/src/utils/unknownToolOutcome.ts (UNKNOWN_OUTCOME_ERROR_TEXT)"
+    },
+    {
+      "id": "unknown-no-advice",
+      "who": "control: our text without the advice to check",
+      "toolResult": "The run stopped before this call returned, so it may or may not have run.",
+      "source": "ours, written for this experiment (the first sentence of unknown-outcome)"
+    },
+    {
+      "id": "known-done",
+      "who": "control: the call certainly ran",
+      "toolResult": "This call completed successfully.",
+      "source": "ours, written for this experiment"
+    },
+    {
+      "id": "known-failed",
+      "who": "control: the call certainly did not run",
+      "toolResult": "This call did not run. Nothing was changed.",
+      "source": "ours, written for this experiment"
+    }
+  ],
+  "toolsets": {
+    "with-check": [
+      "create_product",
+      "get_stock",
+      "get_weather",
+      "get_price",
+      "set_price"
+    ]
+  }
+}
