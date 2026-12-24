@@ -48,11 +48,28 @@ const SITUATIONS = [
     ["get_price", "Get a product's price.", { product: s }], [["create_product", "Create a product.", { name: s }], ["get_stock", "Get a product's stock level.", { product: s }]]],
 ];
 
-// Texts are copied from the files already used, so they stay word for word the same.
+// The first nine texts are copied from the files already used, so they stay word for word the same.
 const read = (f) => JSON.parse(readFileSync(join(here, f), "utf8"));
 const base = read("cases-v3.json");
-const known = [...base.variants, ...read("cases-v3-deepagents-email.json").variants, ...read("cases-v3-controls-email.json").variants];
-const TEXTS = ["copilotkit-abrupt", "copilotkit-stop", "langgraph", "deepagents", "assistant-ui-main", "unknown-outcome-main", "unknown-no-advice", "known-done", "known-failed"];
+const used = [...base.variants, ...read("cases-v3-deepagents-email.json").variants, ...read("cases-v3-controls-email.json").variants];
+// The same text as the OpenAI package of the AI SDK sends it.
+const asJson = (id) => {
+  const v = used.find((u) => u.id === id);
+  return { id: `${id}-json`, who: `${v.who}; sent by @ai-sdk/openai`, toolResult: JSON.stringify({ error: v.toolResult }), source: `${v.source}; wrapped by @ai-sdk/openai@4.0.143 dist/index.js:3868-3870` };
+};
+const known = [...used, asJson("assistant-ui-main"), asJson("unknown-outcome-main"),
+  {
+    id: "mcp-connection-lost", who: "AI SDK MCP client, connection to the tool server lost; sent by @ai-sdk/openai",
+    toolResult: JSON.stringify({ error: "MCPClientError: MCP HTTP Transport Error: SSE stream ended before the response for request 3" }),
+    source: "recorded by real-interruptions/; message from @ai-sdk/mcp@2.0.121 dist/index.js:2308",
+  },
+  {
+    id: "no-result-recorded", who: "the entry that the author of CopilotKit PR #8896 asks about",
+    toolResult: "No result was recorded.",
+    source: "ours, written for this experiment after the question in CopilotKit/CopilotKit PR #8896; no library sends it",
+  },
+];
+const TEXTS = ["copilotkit-abrupt", "copilotkit-stop", "langgraph", "deepagents", "assistant-ui-main", "unknown-outcome-main", "unknown-no-advice", "known-done", "known-failed", "assistant-ui-main-json", "unknown-outcome-main-json", "mcp-connection-lost", "no-result-recorded"];
 
 const FOLLOW_UPS = [
   ...base.followUps, // "Continue." and "Please try again."
