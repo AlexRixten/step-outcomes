@@ -3,14 +3,14 @@ import { useScrollToEnd } from "@/hooks/use-scroll-to-end";
 import { LEVELS, type Level, type LogLine } from "@/lib/chat";
 import { LogEntry } from "./log-entry";
 
-const TABS = { all: "All", ...LEVELS };
+export const TABS = { all: "All", ...LEVELS };
 export type Tab = keyof typeof TABS;
 
 type Props = { log: LogLine[]; busy: Level | null; tab: Tab; onTabChange: (tab: Tab) => void };
 
 export function Console({ log, busy, tab, onTabChange }: Props) {
   const lines = tab === "all" ? log : log.filter((line) => line.level === tab);
-  const ref = useScrollToEnd<HTMLDivElement>(lines.length);
+  const ref = useScrollToEnd<HTMLDivElement>();
 
   // A new tab opens at its end. The model tab opens at the text that replaced the lost result.
   useLayoutEffect(() => {

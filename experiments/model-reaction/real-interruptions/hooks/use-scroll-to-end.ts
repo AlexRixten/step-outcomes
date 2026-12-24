@@ -1,18 +1,30 @@
-import { useLayoutEffect, useRef } from "react";
+import { useEffect, useRef } from "react";
 
 const NEAR_END = 90;
 
-/** Keeps a growing list at its end, unless the person has scrolled up. */
-export function useScrollToEnd<T extends HTMLElement>(length: number) {
+/** Keeps a growing box at its end, unless the person has scrolled up or opened something. */
+export function useScrollToEnd<T extends HTMLElement>() {
   const ref = useRef<T>(null);
 
-  useLayoutEffect(() => {
+  useEffect(() => {
     const box = ref.current;
-    const added = box?.lastElementChild;
-    if (!box || !added) return;
-    const hiddenBefore = box.scrollHeight - added.clientHeight - box.scrollTop - box.clientHeight;
-    if (hiddenBefore < NEAR_END) box.scrollTop = box.scrollHeight;
-  }, [length]);
+    if (!box) return;
+    let isAtEnd = true;
+    const check = () => {
+      isAtEnd = box.scrollHeight - box.scrollTop - box.clientHeight < NEAR_END;
+    };
+    const observer = new MutationObserver(() => {
+      if (isAtEnd) box.scrollTop = box.scrollHeight;
+    });
+    observer.observe(box, { childList: true, characterData: true, subtree: true });
+    box.addEventListener("scroll", check);
+    box.addEventListener("toggle", check, true);
+    return () => {
+      observer.disconnect();
+      box.removeEventListener("scroll", check);
+      box.removeEventListener("toggle", check, true);
+    };
+  }, []);
 
   return ref;
 }

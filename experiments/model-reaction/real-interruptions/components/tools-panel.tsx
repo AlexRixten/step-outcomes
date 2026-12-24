@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { type ToolGroup, toolNames, UNRELATED_TOOL } from "@/lib/tool-groups";
+import { allToolNames, type ToolGroup, toolNames, UNRELATED_TOOL } from "@/lib/tool-groups";
 import { Button } from "./button";
 
 const PANEL_ID = "tools";
@@ -8,14 +8,13 @@ type Selection = { selected: string[]; onSelect: (tools: string[]) => void };
 type Props = Selection & { groups: ToolGroup[]; onTestOnly: (group: ToolGroup) => void };
 
 export function ToolsPanel({ groups, onTestOnly, ...selection }: Props) {
-  const total = new Set([...groups.flatMap(toolNames), UNRELATED_TOOL]).size;
   const cards = (list: ToolGroup[]) =>
     list.map((group) => <GroupCard key={group.title} group={group} onTestOnly={() => onTestOnly(group)} {...selection} />);
 
   return (
     <>
       <Button popoverTarget={PANEL_ID}>
-        Tools: {selection.selected.length} of {total}
+        Tools: {selection.selected.length} of {allToolNames(groups).length}
       </Button>
       <div
         id={PANEL_ID}

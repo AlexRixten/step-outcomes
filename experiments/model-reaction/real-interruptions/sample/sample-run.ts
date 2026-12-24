@@ -3,7 +3,7 @@
 import type { ChatItem, Facts, Level, LogLine, ModelMessage, ToolCall } from "@/lib/chat";
 import type { LibraryId } from "@/lib/libraries";
 import type { Break } from "@/lib/run-options";
-import { countDone, type ToolGroup } from "@/lib/tool-groups";
+import { countDone, describeDone, type ToolGroup } from "@/lib/tool-groups";
 import { type Interruption, LIBRARY_TEXTS, UNKNOWN } from "./library-texts";
 
 export type SampleChat = {
@@ -37,7 +37,7 @@ export const newSampleChat = (library: LibraryId): SampleChat => ({
 
 // Between "the action is done" and "the page gives up".
 const INTERRUPTION_STEPS: Record<Interruption, [Level, string][]> = {
-  drop: [
+  tool: [
     ["tools", "Connection cut before the reply"],
     ["server", "Tool connection closed, no result"],
     ["browser", "Stream ended"],
@@ -47,10 +47,10 @@ const INTERRUPTION_STEPS: Record<Interruption, [Level, string][]> = {
     ["server", "Run aborted, the reply is thrown away"],
     ["browser", "Stream ended"],
   ],
-  error: [
-    ["tools", "Reply is late"],
-    ["server", "Run failed: the tool timed out"],
-    ["browser", "Error event received"],
+  page: [
+    ["browser", "Connection to the server lost"],
+    ["server", "The browser is gone"],
+    ["tools", "Reply sent"],
   ],
 };
 
@@ -65,15 +65,11 @@ function withStatus(chat: SampleChat, call: ToolCall, status: string | undefined
   };
 }
 
-function withDone(chat: SampleChat, group: ToolGroup, done: number): SampleChat {
-  const isRepeat = done > chat.asked;
-  const note = !isRepeat ? "" : group.isRepeatSafe ? ", the repeat changed nothing" : ", a duplicate";
-  const reallyDone = {
-    text: done === 0 ? "Nothing yet" : countDone(group, done) + note,
-    isDuplicate: isRepeat && !group.isRepeatSafe,
-  };
-  return { ...chat, done, facts: { ...chat.facts, reallyDone } };
-}
+const withDone = (chat: SampleChat, group: ToolGroup, done: number): SampleChat => ({
+  ...chat,
+  done,
+  facts: { ...chat.facts, reallyDone: describeDone(group, chat.asked, done) },
+});
 
 function lostResult(library: LibraryId, { call, how }: { call: ToolCall; how: Interruption }) {
   const { result, mock } = LIBRARY_TEXTS[library];

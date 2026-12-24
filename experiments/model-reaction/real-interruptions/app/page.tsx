@@ -1,6 +1,8 @@
-import { Stand } from "@/components/stand";
-import { readToolGroups } from "@/lib/read-tool-groups";
+import { existsSync } from "node:fs";
+import { ClientStand } from "@/components/client-stand";
+import { MAP_FILE } from "@/lib/map-file";
+import { readMocks, readToolGroups } from "@/lib/read-cases";
 
 export default function Page() {
-  return <Stand groups={readToolGroups()} />;
+  return <ClientStand groups={readToolGroups()} mocks={readMocks()} hasMap={existsSync(MAP_FILE)} />;
 }

@@ -8,19 +8,24 @@ type Props = {
   phrases: Record<string, string[]>;
   chatCount: number;
   busyCount: number;
+  /** All chats are connected and can take a message. */
+  isReady: boolean;
+  /** The page writes and sends by itself. */
+  isInert: boolean;
   onSend: () => void;
   onStop: () => void;
 };
 
 const MAIN_BUTTON = "min-h-9.5 min-w-37 rounded-md px-4 font-semibold whitespace-nowrap text-card";
 
-export function MessageForm({ inputRef, text, onTextChange, phrases, chatCount, busyCount, onSend, onStop }: Props) {
+export function MessageForm({ inputRef, text, onTextChange, phrases, chatCount, busyCount, isReady, isInert, onSend, onStop }: Props) {
   return (
     <form
+      inert={isInert}
       className="flex flex-wrap gap-2 border-t border-line bg-card px-4 pt-2.5 pb-3.5 max-md:sticky max-md:bottom-0"
       onSubmit={(event) => {
         event.preventDefault();
-        if (text.trim() && busyCount === 0) onSend();
+        if (text.trim() && isReady && busyCount === 0) onSend();
       }}
     >
       <Select
@@ -54,8 +59,8 @@ export function MessageForm({ inputRef, text, onTextChange, phrases, chatCount, 
           {busyCount === 1 ? "Stop" : `Stop ${busyCount} chats`}
         </button>
       ) : (
-        <button key="send" className={`${MAIN_BUTTON} bg-ink`}>
-          {chatCount === 1 ? "Send" : `Send to ${chatCount} chats`}
+        <button key="send" disabled={!isReady} className={`${MAIN_BUTTON} bg-ink disabled:opacity-50`}>
+          {!isReady ? "Connecting" : chatCount === 1 ? "Send" : `Send to ${chatCount} chats`}
         </button>
       )}
     </form>

@@ -1,7 +1,7 @@
 export const BREAKS = {
-  drop: "Connection lost",
+  tool: "Tool connection lost",
   stop: "Stop, automatic",
-  error: "Run failed",
+  page: "Page connection lost",
   none: "No break",
 };
 export type Break = keyof typeof BREAKS;

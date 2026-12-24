@@ -1,14 +1,18 @@
-import type { ChatItem, Facts, Level, LogLine } from "@/lib/chat";
-import { ChatMessages } from "./chat-messages";
+import type { ReactNode } from "react";
+import { useScrollToEnd } from "@/hooks/use-scroll-to-end";
+import type { Facts, Level, LogLine } from "@/lib/chat";
 import { Console, type Tab } from "./console";
 import { FactList } from "./fact-list";
 import type { View } from "./library-picker";
 
-type Props = {
+export type WindowProps = {
   name: string;
   about: string;
   view: View;
-  items: ChatItem[];
+  /** A hidden window stays on the page, so its chat is not lost. */
+  isHidden: boolean;
+  /** The chat itself. */
+  children: ReactNode;
   facts: Facts;
   log: LogLine[];
   busy: Level | null;
@@ -22,10 +26,13 @@ const LAYOUT: Record<View, string> = {
   many: "row-span-full grid-rows-subgrid",
 };
 
-export function LibraryWindow({ name, about, view, items, facts, log, busy, tab, onTabChange }: Props) {
+export function LibraryWindow({ name, about, view, isHidden, children, facts, log, busy, tab, onTabChange }: WindowProps) {
+  const chatRef = useScrollToEnd<HTMLDivElement>();
+
   return (
     <section
       aria-label={name}
+      hidden={isHidden}
       data-view={view}
       className={`group grid min-h-0 min-w-0 overflow-hidden rounded-lg border border-line bg-card max-md:mb-3 max-md:block ${LAYOUT[view]}`}
     >
@@ -34,7 +41,13 @@ export function LibraryWindow({ name, about, view, items, facts, log, busy, tab,
         <p className="text-[13px] text-ink-soft">{about}</p>
       </div>
       <FactList facts={facts} />
-      <ChatMessages items={items} />
+      <div
+        ref={chatRef}
+        tabIndex={0}
+        className="overflow-y-auto border-line px-3 py-2.5 group-data-[view=one]:row-span-2 group-data-[view=one]:border-r max-md:max-h-[45dvh]"
+      >
+        {children}
+      </div>
       <Console log={log} busy={busy} tab={tab} onTabChange={onTabChange} />
     </section>
   );

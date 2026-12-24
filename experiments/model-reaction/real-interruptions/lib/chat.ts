@@ -6,14 +6,14 @@ export type Level = keyof typeof LEVELS;
 export type ToolCall = { id: string; name: string; arguments: Record<string, unknown> };
 
 export type ModelMessage = {
-  role: "tools" | "user" | "assistant" | "tool";
+  role: "tools" | "system" | "user" | "assistant" | "tool";
   content: string | ToolCall;
   inPlaceOfLostResult?: boolean;
 };
 
 export type LogLine = {
   id: number;
-  time: Date;
+  time: number;
   level: Level;
   text: string;
   data?: string | ToolCall | ModelMessage[];

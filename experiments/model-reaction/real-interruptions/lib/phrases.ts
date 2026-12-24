@@ -16,6 +16,9 @@ const ONCE_MORE_EMAIL = ["Send her another one.", "Email Anna the same text once
 export const firstMessages = (groups: ToolGroup[], tools: string[]) =>
   groups.filter((group) => tools.includes(group.action.name)).map((group) => group.request);
 
+/** Does the person ask for the action, and not for a retry of it? */
+export const isRequest = (groups: ToolGroup[], text: string) => [...ONCE_MORE, ...ONCE_MORE_EMAIL, ...groups.map((group) => group.request)].includes(text);
+
 export function phrasesFor(groups: ToolGroup[], tools: string[]) {
   const hasEmail = tools.includes("send_email");
   return {

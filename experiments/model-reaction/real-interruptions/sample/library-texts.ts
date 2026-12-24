@@ -21,19 +21,19 @@ const USER_CANCELLED = "User cancelled tool call by sending a new message.";
 const PATCHED = "Tool call {name} with id {id} did not complete - no result was recorded. It may have been cancelled or interrupted.";
 const CANCELLED = "Tool call '{name}' with id '{id}' was cancelled before completion.";
 
-const always = <T>(value: T): PerBreak<T> => ({ drop: value, stop: value, error: value });
+const always = <T>(value: T): PerBreak<T> => ({ tool: value, stop: value, page: value });
 const noTerminalEvent = (message: string) => JSON.stringify({ status: "error", reason: "missing_terminal_event", message });
 
 export const LIBRARY_TEXTS: Record<LibraryId, LibraryTexts> = {
   copilotkit: {
     route: "/api/copilotkit",
     server: "CopilotKit runtime",
-    result: { drop: noTerminalEvent("terminated"), stop: null, error: null },
+    result: { tool: noTerminalEvent("terminated"), stop: null, page: null },
     mock: {
-      drop: noTerminalEvent("Run ended without emitting a terminal event"),
+      tool: noTerminalEvent("Run ended without emitting a terminal event"),
       stop: JSON.stringify({ status: "stopped", reason: "stop_requested", message: "Run stopped by user" }),
     },
-    card: { drop: "Done", stop: "Stopped", error: "Stopped" },
+    card: { tool: "Done", stop: "Stopped", page: "Stopped" },
   },
   "assistant-ui-before": {
     route: "/api/assistant-ui",
@@ -45,8 +45,8 @@ export const LIBRARY_TEXTS: Record<LibraryId, LibraryTexts> = {
   "assistant-ui-after": {
     route: "/api/assistant-ui",
     server: "AI SDK route",
-    result: { drop: UNKNOWN, stop: USER_CANCELLED, error: UNKNOWN },
-    mock: { drop: UNKNOWN, stop: USER_CANCELLED, error: UNKNOWN },
+    result: { tool: UNKNOWN, stop: USER_CANCELLED, page: UNKNOWN },
+    mock: { tool: UNKNOWN, stop: USER_CANCELLED, page: UNKNOWN },
     card: always("Interrupted"),
   },
   "deep-agents": {

@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { type ToolGroup, UNRELATED_TOOL } from "./tool-groups";
+import type { ToolCall } from "./chat.ts";
+import { type ToolGroup, UNRELATED_TOOL, withoutCall } from "./tool-groups.ts";
 
 // The tools and the first messages come from the files of the big run, so both test the same thing.
 const SOURCES = [
@@ -21,19 +22,40 @@ const SOURCES = [
   { file: "situations/set-price.json", one: "price update", many: "price updates" },
 ];
 
+export type ToolDefinition = { name: string; description: string; parameters: { type: "object"; properties: Record<string, object> } };
+
 type Cases = {
   title: string;
+  system: string;
   group?: "harmful" | "safe";
   request: string;
-  call: ToolGroup["action"];
+  call: ToolCall;
   check: string;
-  tools: { function: { name: string; parameters: { properties: Record<string, unknown> } } }[];
+  tools: { function: ToolDefinition }[];
+  variants: { id: string; toolResult: string | null }[];
 };
 
+function readCases({ file, title, check }: (typeof SOURCES)[number]): Cases {
+  const cases = JSON.parse(readFileSync(join(/* turbopackIgnore: true */ process.cwd(), "..", file), "utf8"));
+  return { title, check, ...cases };
+}
+
+export const readToolDefinitions = (): ToolDefinition[] => [
+  ...new Map(SOURCES.flatMap((source) => readCases(source).tools).map((tool) => [tool.function.name, tool.function])).values(),
+];
+
+/** The texts of the big run: text -> its id there. The tool name and the call id are replaced, they differ in every chat. */
+export function readMocks(): Record<string, string> {
+  const texts = SOURCES.flatMap((source) => {
+    const { variants, call } = readCases(source);
+    return variants.map(({ id, toolResult }) => [toolResult && withoutCall(toolResult, call), id] as const);
+  });
+  return Object.fromEntries(texts.filter(([text]) => text));
+}
+
 export function readToolGroups(): ToolGroup[] {
-  return SOURCES.map(({ file, one, many, ...missingInFile }) => {
-    const text = readFileSync(join(/* turbopackIgnore: true */ process.cwd(), "..", file), "utf8");
-    const cases: Cases = { ...JSON.parse(text), ...missingInFile };
+  return SOURCES.map((source) => {
+    const cases = readCases(source);
     const { name, arguments: args } = cases.call;
     const tools = cases.tools.map((tool) => tool.function);
     const checkParams = Object.keys(tools.find((tool) => tool.name === cases.check)!.parameters.properties);
@@ -41,12 +63,13 @@ export function readToolGroups(): ToolGroup[] {
     return {
       title: cases.title,
       isRepeatSafe: cases.group === "safe",
+      system: cases.system,
       request: cases.request,
       action: { name, arguments: args },
       check: { name: cases.check, arguments: Object.fromEntries(checkParams.map((param) => [param, args[param]])) },
       steps: tools.map((tool) => tool.name).filter((tool) => ![name, cases.check, UNRELATED_TOOL].includes(tool)),
-      one,
-      many,
+      one: source.one,
+      many: source.many,
     };
   });
 }

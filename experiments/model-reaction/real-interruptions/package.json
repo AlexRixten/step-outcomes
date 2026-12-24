@@ -4,12 +4,22 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "next dev --port 3210",
+    "dev": "pnpm run \"/^dev:/\"",
+    "dev:page": "COPILOTKIT_TELEMETRY_DISABLED=true next dev --hostname localhost --port 3210",
+    "dev:stand": "node --env-file-if-exists=../../../.env.local server/index.ts",
     "build": "next build",
-    "start": "next start --port 3210",
     "types": "tsc"
   },
   "dependencies": {
+    "@ai-sdk/openai": "4.0.143",
+    "@assistant-ui/react": "0.15.46",
+    "@copilotkit/react-core": "1.87.0",
+    "@copilotkit/runtime": "1.87.0",
+    "@modelcontextprotocol/sdk": "1.32.0",
+    "ai": "7.1.18",
+    "assistant-ui-after": "npm:@assistant-ui/react-ai-sdk@1.4.29",
+    "assistant-ui-before": "npm:@assistant-ui/react-ai-sdk@1.4.28",
+    "copilotkit-openai": "npm:@ai-sdk/openai@3.0.37",
     "next": "16.4.6",
     "react": "19.3.1",
     "react-dom": "19.3.1"

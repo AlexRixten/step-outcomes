@@ -2,3 +2,4 @@
 /.next/
 *.tsbuildinfo
 next-env.d.ts
+/runs/

@@ -18,7 +18,7 @@ export function useSampleChats(groups: ToolGroup[]) {
   const runs = useRef<Partial<Record<LibraryId, object>>>({});
 
   function update(id: LibraryId, change: Partial<WindowState>, lines: Omit<LogLine, "id" | "time">[] = []) {
-    const time = new Date();
+    const time = Date.now();
     setChats((all) => {
       const { log } = all[id];
       const added = lines.map((line, index) => ({ ...line, id: log.length + index, time }));

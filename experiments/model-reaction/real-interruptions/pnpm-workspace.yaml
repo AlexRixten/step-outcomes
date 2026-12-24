@@ -1,0 +1,12 @@
+allowBuilds:
+  '@scarf/scarf': false # install statistics, comes with CopilotKit
+minimumReleaseAgeExclude:
+  - '@assistant-ui/ai-sdk@0.0.24'
+  - '@assistant-ui/core@0.3.45'
+  - '@assistant-ui/react-ai-sdk@1.4.29'
+  - '@assistant-ui/react@0.15.46'
+  - assistant-cloud@0.3.4
+  - assistant-stream@0.3.65
+overrides:
+  '@assistant-ui/core': 0.3.45 # both assistant-ui windows share one core, only the adapter differs
+  rehype-harden: 1.1.9 # from 1.1.10 on, CopilotKit shows only the first words of a streamed answer: vercel-labs/markdown-sanitizers#65
