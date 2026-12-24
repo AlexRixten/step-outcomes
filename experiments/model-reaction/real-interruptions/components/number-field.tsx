@@ -1,11 +1,20 @@
+import { useEffect, useRef } from "react";
+
 type Props = { label: string; unit?: string; value: number; onChange: (value: number) => void; min: number; max: number; step?: number };
 
 /** Keeps the last good number while the person types something else. */
 export function NumberField({ label, unit, value, onChange, ...range }: Props) {
+  const input = useRef<HTMLInputElement>(null);
+  // The value can also change from outside. While the person types, the field has it already.
+  useEffect(() => {
+    if (input.current!.valueAsNumber !== value) input.current!.value = String(value);
+  }, [value]);
+
   return (
     <label className="flex items-center gap-1.5 text-ink-soft">
       {label}
       <input
+        ref={input}
         type="number"
         required
         defaultValue={value}

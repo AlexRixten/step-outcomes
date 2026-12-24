@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { areAmong, useSaved } from "@/hooks/use-saved-choice";
+import { drawSettings } from "@/lib/draw-settings";
 import { LIBRARIES, type LibraryId } from "@/lib/libraries";
 import { SECOND_MESSAGES } from "@/lib/phrases";
 import { BREAKS, LATER_MODELS, MODELS } from "@/lib/run-options";
@@ -78,6 +79,7 @@ export function SeriesForm({ groups, connected, isRunning, onStart }: Props) {
           value={name}
           onChange={(event) => setName(event.target.value)}
         />
+        <Button onClick={() => setSettings(drawSettings(Object.keys(actions), connected))}>Random settings</Button>
         <Button
           disabled={chatCount === 0 || isRunning}
           className="font-semibold"
