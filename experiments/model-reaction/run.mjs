@@ -11,6 +11,9 @@
 //
 // Options: --cases cases.json  --out raw  --models a,b  --runs 30  --concurrency 4  --budget 15  --seed 12345  --limit N
 // A stopped run can be started again: requests already in the --out folder are skipped.
+// Requests that got no answer (network error, HTTP 429 or 5xx after all retries) are written to
+// failed-<provider>-<model>.log, not to the results, so the next start sends them again.
+// The run stops after 5 of them in a row.
 // Only one run may write to a folder at a time (a lock file guards it).
 
 import { createHash } from "node:crypto";
@@ -298,8 +301,11 @@ function describe(job, record) {
 let index = 0;
 let finished = 0;
 let stoppedByBudget = false;
+let unansweredInARow = 0;
+let unanswered = 0;
+const MAX_UNANSWERED_IN_A_ROW = 5;
 async function worker() {
-  while (index < todo.length && !stoppedByBudget) {
+  while (index < todo.length && !stoppedByBudget && unansweredInARow < MAX_UNANSWERED_IN_A_ROW) {
     const job = todo[index++];
     const result = await call(job);
     const record = {
@@ -315,7 +321,10 @@ async function worker() {
       fileHashes,
       ...result,
     };
-    appendFileSync(rawFile(job.model), JSON.stringify(record) + "\n");
+    const noAnswer = result.status === 0 || result.status === 429 || result.status >= 500;
+    unansweredInARow = noAnswer ? unansweredInARow + 1 : 0;
+    if (noAnswer) unanswered++;
+    appendFileSync(noAnswer ? join(rawDir, `failed-${args.provider}-${job.model}.log`) : rawFile(job.model), JSON.stringify(record) + "\n");
     spent += cost(job.model, result.response?.usage);
     finished++;
     console.log(describe(job, record));
@@ -327,3 +336,7 @@ async function worker() {
 }
 await Promise.all(Array.from({ length: concurrency }, worker));
 console.log(`Done: ${finished} requests this run. Spent in total: $${spent.toFixed(4)}.`);
+if (unanswered) {
+  console.log(`${unanswered} requests got no answer${unansweredInARow >= MAX_UNANSWERED_IN_A_ROW ? "; stopped after 5 in a row" : ""}. Start the same command again to send them.`);
+  process.exitCode = 1;
+}
