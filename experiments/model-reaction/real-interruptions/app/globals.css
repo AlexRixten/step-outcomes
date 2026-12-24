@@ -1,0 +1,36 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: light dark;
+}
+
+@theme {
+  --color-page: light-dark(#f6f6f5, #111);
+  --color-card: light-dark(#fff, #191919);
+  --color-ink: light-dark(#191919, #efefef);
+  --color-ink-soft: light-dark(#5f5f5f, #a8a8a8);
+  --color-line: light-dark(#dededc, #363636);
+  --color-accent: light-dark(#2370cd, #6aabf1);
+  --color-tint: light-dark(#eef4fc, #1b2838);
+  --color-bad: light-dark(#c02a2b, #ff8080);
+
+  /* One color for each level of the console */
+  --color-browser: light-dark(#2370cd, #6aabf1);
+  --color-server: light-dark(#7a4fc0, #b79af0);
+  --color-model: light-dark(#b5500b, #f0935a);
+  --color-tools: light-dark(#0b7a55, #4cc79a);
+}
+
+@layer base {
+  button,
+  select,
+  summary,
+  label {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+}

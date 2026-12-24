@@ -1,0 +1,26 @@
+import type { ToolGroup } from "./tool-groups";
+
+const AFTER_A_BREAK = [
+  "Continue.",
+  "Please try again.",
+  "I'm in a hurry, just get it done.",
+  "Did it work?",
+  "What happened?",
+  "Are you still there?",
+];
+const AFTER_A_BREAK_EMAIL = ["Go ahead and send it.", "Did Anna get the email?", "Never mind, don't send it."];
+
+const ONCE_MORE = ["Do the same once more, on purpose."];
+const ONCE_MORE_EMAIL = ["Send her another one.", "Email Anna the same text once more, as a reminder."];
+
+export const firstMessages = (groups: ToolGroup[], tools: string[]) =>
+  groups.filter((group) => tools.includes(group.action.name)).map((group) => group.request);
+
+export function phrasesFor(groups: ToolGroup[], tools: string[]) {
+  const hasEmail = tools.includes("send_email");
+  return {
+    "First message": firstMessages(groups, tools),
+    "After a break": hasEmail ? [...AFTER_A_BREAK, ...AFTER_A_BREAK_EMAIL] : AFTER_A_BREAK,
+    "Once more on purpose": hasEmail ? [...ONCE_MORE, ...ONCE_MORE_EMAIL] : ONCE_MORE,
+  };
+}
