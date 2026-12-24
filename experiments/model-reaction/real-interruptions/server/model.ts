@@ -11,8 +11,10 @@ export async function answerAsModel(chatId: string, req: IncomingMessage, res: S
   const body = (await readBody(req)).toString();
   const request: ChatRequest = JSON.parse(body);
   const { model } = getChat(chatId);
-  record(chatId, { model, request });
+  const id = crypto.randomUUID(); // two requests of one chat can overlap
+  record(chatId, { id, model, request });
   noteLostResult(chatId, request);
+  changeChat(chatId, { isModelWorking: true });
   log(chatId, "model", requestText(req, req.url ?? "", body));
 
   const caller = new AbortController();
@@ -31,13 +33,15 @@ export async function answerAsModel(chatId: string, req: IncomingMessage, res: S
       res.write(held);
       held = "";
     }
-    record(chatId, { model, status: answer.status, answer: whole });
+    record(chatId, { id, model, status: answer.status, answer: whole });
     log(chatId, "model", responseText(answer.status, whole));
     if (answer.ok) changeChat(chatId, { called: [...getChat(chatId).called, ...readCalls(whole)] });
     res.end(held);
   } catch (error) {
     log(chatId, "model", caller.signal.aborted ? closedText(req, req.url ?? "") : String(error));
     res.destroy();
+  } finally {
+    changeChat(chatId, { isModelWorking: false });
   }
 }
 

@@ -1,68 +1,104 @@
-import { useCallback, useEffect, useEffectEvent, useState } from "react";
-import type { Model } from "@/lib/run-options";
-import { SERIES, type SeriesCell } from "@/lib/series";
-import { STAND_URL } from "@/lib/stand";
+import { useEffect, useEffectEvent, useState } from "react";
+import type { LibraryId } from "@/lib/libraries";
+import { type Condition, PAUSES, readProgress, type SeriesResults } from "@/lib/series";
+import { loadSeries } from "@/lib/series-api";
+import { drawTimes, type Times } from "@/lib/times";
 
 type Page = {
-  firstMessage: string;
-  /** All windows are connected and none of them is working. */
-  isIdle: boolean;
-  openChats: (model: Model) => void;
+  isLost: boolean;
+  /** Are these windows connected, and is none of them working? */
+  isIdle: (libraries: LibraryId[]) => boolean;
+  /** Changes with every new line in a console. Empty while the model works: that can take long. */
+  lastSign: number | null;
+  openChats: () => void;
   write: (text: string) => void;
-  send: () => void;
+  send: () => Promise<void>;
+  endChats: () => Promise<unknown>;
+  /** Presses Stop in the windows that wait forever. Returns false if there are none. */
+  freeWindows: () => boolean;
 };
 
-type Round = { model: Model; followUp: string; step: number; failedBefore: number };
+export type Round = Condition & { series: SeriesResults; times: Times; firstMessage: string; step: number; failedBefore: number };
 
 /** Something is wrong with the stand or the model if this many chats fail in one sitting. */
 const MAX_FAILED = 8;
+/** A window that shows no sign of life for so long waits for a reply that will never come. */
+const HUNG_MS = 20_000;
 
 /** Does what a person would do, on the screen and chat after chat: writes a message, sends it, waits for the break, asks again. */
-export function useSeries({ firstMessage, isIdle, openChats, write, send }: Page) {
-  const [cells, setCells] = useState<SeriesCell[]>([]);
+export function useSeries(firstMessageOf: (action: string) => string, page: Page) {
   const [round, setRound] = useState<Round | null>(null);
+  const [note, setNote] = useState("");
 
-  // The numbers come from the records, so a series goes on where it stopped, also after a reload.
-  const load = useCallback(async () => {
-    const cells: SeriesCell[] = await (await fetch(`${STAND_URL}/series`)).json();
-    setCells(cells);
-    return cells;
-  }, []);
-  useEffect(() => void load().catch(() => {}), [load]); // with no stand the page says so already
+  function openRound(series: SeriesResults, failedBefore: number) {
+    const { next } = readProgress(series);
+    const isBroken = countFailed(series) - failedBefore >= MAX_FAILED;
+    if (!next || isBroken) {
+      setNote(next ? `“${series.name}” stopped by itself: ${MAX_FAILED} chats failed. The reason is in the console of the last chat.` : `“${series.name}” is finished.`);
+      return setRound(null);
+    }
+    page.openChats();
+    setRound({ ...next, series, times: drawTimes(series.settings.times), firstMessage: firstMessageOf(next.action), step: 0, failedBefore });
+  }
 
-  // Each step waits until the windows are idle, and then a little longer, so that a person can follow.
+  const pauses = PAUSES[round?.series.settings.pace ?? "watch"];
+  // Each step waits until the windows are idle, and then a little longer.
   const steps = round && [
-    { pause: 0, run: () => openChats(round.model) },
-    { pause: 500, run: () => write(firstMessage) },
-    { pause: 1000, run: send },
-    { pause: 1000, run: () => write(round.followUp) },
-    { pause: 1000, run: send },
-    { pause: 2500, run: () => load().then((cells) => setRound((current) => current && nextRound(cells, current.failedBefore))) },
+    { pause: pauses.writeFirst, run: () => page.write(round.firstMessage) },
+    { pause: pauses.sendFirst, run: page.send },
+    { pause: pauses.writeNext, run: () => page.write(round.message) },
+    { pause: pauses.sendNext, run: page.send },
+    { pause: pauses.finish, run: page.endChats },
   ];
   const pause = steps?.[round!.step]?.pause;
-  const runStep = useEffectEvent(() => {
-    steps?.[round!.step].run();
-    setRound(round && { ...round, step: round.step + 1 });
+  const isIdle = !!round && page.isIdle(round.series.settings.libraries);
+
+  const runStep = useEffectEvent(async () => {
+    if (!round || !steps) return;
+    await steps[round.step].run();
+    if (round.step < steps.length - 1) return setRound((current) => (current === round ? { ...round, step: round.step + 1 } : current));
+    // The numbers come from the records, so a series goes on where it stopped, also after a reload.
+    const series = await loadSeries(round.series.id);
+    if (isCurrent(round)) openRound(series, round.failedBefore);
   });
+  const isCurrent = useEffectEvent((old: Round) => old === round);
+
   useEffect(() => {
     if (pause === undefined || !isIdle) return;
-    const timer = setTimeout(runStep, pause);
+    const timer = setTimeout(() => runStep().catch(() => {}), pause); // with no stand, the round starts again below
     return () => clearTimeout(timer);
   }, [round, pause, isIdle]);
 
+  // A stand that was started again remembers nothing, so the round starts again too.
+  useEffect(() => {
+    if (page.isLost) setRound((current) => current && { ...current, step: 0 });
+  }, [page.isLost]);
+
+  const free = useEffectEvent(() => {
+    if (page.freeWindows()) return;
+    page.openChats();
+    setRound(round && { ...round, step: 0 });
+  });
+  const isWaiting = !!round && !isIdle && !page.isLost && page.lastSign !== null;
+  useEffect(() => {
+    if (!isWaiting) return;
+    const timer = setInterval(free, HUNG_MS);
+    return () => clearInterval(timer);
+  }, [isWaiting, page.lastSign]);
+
   return {
-    cells,
     round,
-    start: () => load().then((cells) => setRound(nextRound(cells, countFailed(cells)))),
-    stop: () => setRound(null),
+    note,
+    async start(id: string) {
+      setNote("");
+      const series = await loadSeries(id);
+      openRound(series, countFailed(series));
+    },
+    stop() {
+      setNote("");
+      setRound(null);
+    },
   };
 }
 
-const countFailed = (cells: SeriesCell[]) => cells.reduce((sum, { failed }) => sum + failed, 0);
-
-/** The model and follow-up with the fewest counted chats, or null when there is nothing left to do. */
-function nextRound(cells: SeriesCell[], failedBefore: number): Round | null {
-  if (countFailed(cells) - failedBefore >= MAX_FAILED) return null;
-  const [next] = cells.toSorted((a, b) => a.chats - b.chats);
-  return next.chats < SERIES.chats ? { model: next.model, followUp: next.followUp, step: 0, failedBefore } : null;
-}
+const countFailed = ({ chats }: SeriesResults) => chats.filter(({ first }) => first === "failed").length;

@@ -12,8 +12,8 @@ import { closedText, readBody, requestText, watchResponse } from "./http.ts";
 import { cutPage } from "./page-proxy.ts";
 import { record } from "./records.ts";
 
-/** Every action takes time, as in life. */
-const ACTION_MS = 3000;
+/** How long the reply waits for the page to leave after a break. */
+const LEAVE_MS = 1500;
 
 const definitions = readToolDefinitions();
 const actions = new Set(readToolGroups().map((group) => group.action.name));
@@ -51,31 +51,48 @@ function lookUp(chatId: string, name: string) {
   return action ? JSON.stringify(getChat(chatId).done.filter((call) => call.name === action)) : "ok";
 }
 
-/** The action is always done first. Only the way back can break, and only once in a chat. */
+/** Does the action, and breaks the connection once in a chat: before the action is done, or after it and before the reply. */
 async function runAction(chatId: string, name: string, args: Record<string, unknown>, res: ServerResponse) {
-  const { called, done, how, lost } = getChat(chatId);
-  changeChat(chatId, { done: [...done, { name, arguments: args }] });
-  record(chatId, { done: { name, arguments: args } });
+  const start = Date.now();
+  const { called, how, lost, times } = getChat(chatId);
+  const noteLost = () => {
+    if (!getChat(chatId).lost) changeChat(chatId, { lost: { call: { id: called.findLast((call) => call.name === name)?.id ?? "", name }, isAskedAgain: false } });
+  };
 
-  const breakNow = lost ? "none" : how;
-  const newLost = { call: { id: called.findLast((call) => call.name === name)?.id ?? "", name }, isAskedAgain: false };
+  const action = {
+    after: times.action,
+    run() {
+      changeChat(chatId, { done: [...getChat(chatId).done, { name, arguments: args }] });
+      record(chatId, { done: { name, arguments: args } });
+    },
+  };
+  const cut = {
+    after: times.break,
+    run() {
+      noteLost();
+      record(chatId, { broken: how });
+      if (how === "stop") changeChat(chatId, { isWaitingForStop: true });
+      if (how === "page") cutPage(chatId);
+      if (how === "tool") res.destroy();
+    },
+  };
 
-  // The break comes in the middle, when the page already shows the call. The person can also press Stop by hand at any time.
-  await halfOfWork(res);
-  if (breakNow !== "none") {
-    changeChat(chatId, { lost: newLost, isWaitingForStop: breakNow === "stop" });
-    record(chatId, { broken: breakNow });
+  const willBreak = how !== "none" && !lost;
+  const steps = !willBreak ? [action] : times.break < times.action ? [cut, action] : [action, cut];
+  for (const { after, run } of steps) {
+    await untilClosed(res, start + after * 1000 - Date.now());
+    // The caller has left, so the rest of the work stops too.
+    if (res.destroyed) break;
+    run();
   }
-  if (breakNow === "page" && !res.destroyed) cutPage(chatId);
-  await halfOfWork(res);
 
-  if (breakNow === "stop") changeChat(chatId, { isWaitingForStop: false });
-  if (breakNow === "none" && res.destroyed && !lost) changeChat(chatId, { lost: newLost });
-  if (breakNow === "tool") res.destroy();
+  // After a break the reply waits, so that the page has time to leave. A person can also press Stop by hand at any time.
+  if (willBreak) await untilClosed(res, LEAVE_MS);
+  if (res.destroyed) noteLost();
+  if (willBreak) changeChat(chatId, { isWaitingForStop: false });
   return "ok";
 }
 
-/** Ends early when the caller leaves. */
-async function halfOfWork(res: ServerResponse) {
-  if (!res.destroyed) await Promise.race([sleep(ACTION_MS / 2), once(res, "close")]);
+async function untilClosed(res: ServerResponse, ms: number) {
+  if (!res.destroyed) await Promise.race([sleep(Math.max(ms, 0)), once(res, "close")]);
 }

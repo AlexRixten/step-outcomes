@@ -5,10 +5,25 @@ const chats = new Map<string, StandChat>();
 const watchers = new Set<(chatId: string) => void>();
 
 export function getChat(id: string): StandChat {
-  const chat = chats.get(id) ?? { system: "", tools: [], how: "none", model: "scripted", isStarted: false, log: [], asked: 0, called: [], done: [], isWaitingForStop: false };
+  const chat = chats.get(id) ?? newChat();
   chats.set(id, chat);
   return chat;
 }
+
+const newChat = (): StandChat => ({
+  system: "",
+  tools: [],
+  how: "none",
+  times: { action: 0, break: 0 },
+  model: "scripted",
+  isStarted: false,
+  log: [],
+  asked: 0,
+  called: [],
+  done: [],
+  isWaitingForStop: false,
+  isModelWorking: false,
+});
 
 export function changeChat(id: string, change: Partial<StandChat>) {
   chats.set(id, { ...getChat(id), ...change });

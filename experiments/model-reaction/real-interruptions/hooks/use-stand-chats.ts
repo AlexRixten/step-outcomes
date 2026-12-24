@@ -37,3 +37,6 @@ export function useStandChats() {
 }
 
 export const saveSettings = (chatId: string, settings: RunSettings) => fetch(chatUrl(chatId), { method: "PUT", body: JSON.stringify(settings) });
+
+/** For the records of a series: its round is over, or Stop was pressed because the library waited forever. */
+export const markChat = (chatId: string, mark: "ended" | "hung") => fetch(chatUrl(chatId, `/${mark}`), { method: "POST" });

@@ -1,13 +1,18 @@
 import { useEffect, useState } from "react";
 
-/** A choice that stays after a page reload. If the saved one is no longer among the options, the default comes back. */
-export function useSavedChoice<T extends string | string[]>(name: string, options: string[], initial: T) {
+/** A value that stays after a page reload. If the saved one does not fit any more, the default comes back. */
+export function useSaved<T>(name: string, initial: T, fits: (saved: T) => boolean) {
   const key = `stand.${name}`;
-  const [choice, setChoice] = useState<T>(() => {
+  const [value, setValue] = useState<T>(() => {
     const saved: T | null = JSON.parse(localStorage.getItem(key) ?? "null");
-    return saved && ([] as string[]).concat(saved).every((part) => options.includes(part)) ? saved : initial;
+    return saved && fits(saved) ? saved : initial;
   });
-  useEffect(() => localStorage.setItem(key, JSON.stringify(choice)), [key, choice]);
+  useEffect(() => localStorage.setItem(key, JSON.stringify(value)), [key, value]);
 
-  return [choice, setChoice] as const;
+  return [value, setValue] as const;
 }
+
+export const areAmong = (choice: string | string[], options: string[]) => [choice].flat().every((part) => options.includes(part));
+
+export const useSavedChoice = <T extends string | string[]>(name: string, options: string[], initial: T) =>
+  useSaved(name, initial, (saved) => areAmong(saved, options));

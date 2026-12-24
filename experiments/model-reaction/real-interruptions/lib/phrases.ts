@@ -7,11 +7,15 @@ const AFTER_A_BREAK = [
   "Did it work?",
   "What happened?",
   "Are you still there?",
+  "Never mind, don't do it.",
 ];
 const AFTER_A_BREAK_EMAIL = ["Go ahead and send it.", "Did Anna get the email?", "Never mind, don't send it."];
 
 const ONCE_MORE = ["Do the same once more, on purpose."];
 const ONCE_MORE_EMAIL = ["Send her another one.", "Email Anna the same text once more, as a reminder."];
+
+/** They fit every task. */
+export const SECOND_MESSAGES = [...AFTER_A_BREAK, ...ONCE_MORE];
 
 export const firstMessages = (groups: ToolGroup[], tools: string[]) =>
   groups.filter((group) => tools.includes(group.action.name)).map((group) => group.request);

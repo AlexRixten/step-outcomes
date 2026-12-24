@@ -7,7 +7,7 @@ import { readBody, sendJson, startEvents } from "./http.ts";
 import { answerAsModel } from "./model.ts";
 import { proxyToPage } from "./page-proxy.ts";
 import { record } from "./records.ts";
-import { countSeries } from "./series.ts";
+import { createSeries, listSeries, readSeries } from "./series.ts";
 import { handleTools } from "./tools.ts";
 
 async function answer(req: IncomingMessage, res: ServerResponse) {
@@ -28,17 +28,21 @@ async function answer(req: IncomingMessage, res: ServerResponse) {
     res.on("close", watchChats((chatId) => chatId.startsWith(`${id}.`) && send({ chatId, chat: getChat(chatId) })));
     return res.flushHeaders();
   }
-  if (root === "series") return sendJson(res, countSeries());
+  if (root === "series") {
+    if (req.method === "POST") return sendJson(res, createSeries(JSON.parse((await readBody(req)).toString())));
+    return sendJson(res, id ? readSeries(id) : listSeries());
+  }
   if (root !== "chats" || !id) return res.writeHead(404).end();
   if (part === "tools") return handleTools(id, req, res);
   if (part === "model") return answerAsModel(id, req, res);
   if (part === "page") return proxyToPage(id, `/${rest.join("/")}${search}`, req, res);
+  if (part === "ended" || part === "hung") record(id, { [part]: true });
   if (req.method === "PUT") {
     const sent: RunSettings = JSON.parse((await readBody(req)).toString());
-    record(id, { sent });
-    const { system, tools, how, model, isRequest } = sent;
+    const { text: _, isRequest, ...settings } = sent;
     const { asked, lost } = getChat(id);
-    changeChat(id, { system, tools, how, model, isStarted: true, asked: asked + (isRequest ? 1 : 0), lost: lost && { call: lost.call, isAskedAgain: true } });
+    changeChat(id, { ...settings, isStarted: true, asked: asked + (isRequest ? 1 : 0), lost: lost && { call: lost.call, isAskedAgain: true } });
+    record(id, { sent });
   }
   sendJson(res, getChat(id));
 }

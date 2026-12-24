@@ -1,6 +1,7 @@
 // The stand is a separate program (server/). It must outlive every break, so it is not a part of the page.
 import type { LogLine, ToolCall } from "./chat";
 import type { Break, Model } from "./run-options";
+import type { Times } from "./times";
 
 export const STAND_URL = process.env.NEXT_PUBLIC_STAND_URL ?? "http://localhost:3211";
 
@@ -10,6 +11,7 @@ export type RunSettings = {
   system: string;
   tools: string[];
   how: Break;
+  times: Times;
   model: Model;
   isRequest: boolean;
   /** The id of the series, when the page sends the message by itself. */
@@ -29,7 +31,10 @@ export type StandChat = {
   system: string;
   tools: string[];
   how: Break;
+  times: Times;
   model: Model;
+  /** The series that this chat belongs to. */
+  series?: string;
   /** The person has sent the first message. */
   isStarted: boolean;
   log: LogLine[];
@@ -41,6 +46,7 @@ export type StandChat = {
   lost?: LostResult;
   /** The action is done and its reply is on hold: now is the time to press Stop. */
   isWaitingForStop: boolean;
+  isModelWorking: boolean;
 };
 
 export const chatUrl = (chatId: string, path = "") => `${STAND_URL}/chats/${chatId}${path}`;

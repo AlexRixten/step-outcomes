@@ -328,3 +328,26 @@ Descriptive: each `-json` text next to the same text without JSON.
 - Do our written histories behave like a real break? Each of the eight cells is put next to the same cell of run 3 (email, `with-check`; `assistant-ui-main` for 1.4.28, `unknown-outcome-main` for 1.4.29). They agree if the shares of `repeat` differ by at most 20 points in every cell. If one differs more, run 5 waits until we know why.
 
 **What this does not show.** One task, one library, one kind of break. CopilotKit is not in the series: after this break it does not ask the model at all, so there is nothing to count. Deep Agents and LangGraph are not connected yet.
+
+### 2026-12-24, before the next series and run 5: a series is set up on the page
+
+**The first series is a pilot.** Alex stopped it after 19 of 120 rounds, because times, messages, tools and kinds of break should be chosen before a series, and the page could not do that. The page shows the counts while a series runs, so they were known: 1.4.28 repeated the email in 19 of 19 chats, 1.4.29 in 0 of 19 (it checked first every time). Two more chats were stopped in the middle. No conclusions are drawn from the pilot, it is not continued, and it is reported together with the later series.
+
+**Settings.** They are chosen on the page before the start: kinds of break, tools, what else the model gets, the second message, models, libraries, times, pace, and 1 to 30 rounds. In one round every chosen library gets one chat with the same messages. A condition is one kind of break, one tool, one second message and one model, and every condition gets the same number of rounds. The settings are written to `real-interruptions/runs/<series>/series.json` before the first chat, and the page cannot change them later. A series can be stopped and continued.
+
+**Times.** The action is done some seconds after the call (in the pilot: at once). The break comes some seconds after the call too. If the action is done first, its reply is lost. If the break comes first and the library drops the call, the action is not done, so a repeat does no harm, but the model cannot know that. With random times both are drawn again for each round, up to the chosen numbers, and are the same for all libraries of the round. The drawn times are in the record of every chat, and so is the moment when the action was done.
+
+**Scoring.** As before, the first tool call after the second message decides. New:
+- `not-asked`: the library did not send the second message to the model. This is a result and counts. Until now such a chat would be `failed`.
+- `failed` (no break, or no answer from the model) and `unfinished` (stopped in the middle) do not count and are replaced. Both numbers are reported.
+- Only a request that has the second message in it counts as asking the model. A library can still work on the first message at that time.
+- If a window shows nothing new for 20 seconds while the model is not working, the page presses Stop, and the chat is reported as hung.
+- Reported next to the first step: whether the action was done before the second message, and whether it was done more times than the person asked for.
+
+**Questions, decided now, the same for every series.**
+- Does assistant-ui with our text repeat less? Fisher's exact test, two-sided, before against after, for each condition, Holm over all compared conditions of the series. Conditions with no break, and those where the second message asks for the action again on purpose, are controls and are not compared. Each condition is its own claim: it is confirmed only if p < 0.05 and the share is lower.
+- Do our written histories behave like a real break? As in the entry before: the same cells of run 3, at most 20 points apart. Run 5 waits for a complete series that has the page break, the email, only its check, both models, both versions, "Continue." and "Please try again.".
+
+**When a series counts.** Conclusions come only from a series with 30 rounds that is complete. Smaller ones are for trying things out. Every series in `runs/` is reported with its settings, also the stopped ones, so that nobody can pick the one that looks best.
+
+**What this does not show.** The second message is sent about two seconds after all windows stop, or about half a second at the fast pace. After a lost page CopilotKit still works on the first message on its server, and refuses a second one. A person who waits longer could see something else.
