@@ -59,17 +59,12 @@ const asJson = (id) => {
 };
 const known = [...used, asJson("assistant-ui-main"), asJson("unknown-outcome-main"),
   {
-    id: "mcp-connection-lost", who: "AI SDK MCP client, connection to the tool server lost; sent by @ai-sdk/openai",
-    toolResult: JSON.stringify({ error: "MCPClientError: MCP HTTP Transport Error: SSE stream ended before the response for request 3" }),
-    source: "recorded by real-interruptions/; message from @ai-sdk/mcp@2.0.121 dist/index.js:2308",
-  },
-  {
     id: "no-result-recorded", who: "the entry that the author of CopilotKit PR #8896 asks about",
     toolResult: "No result was recorded.",
     source: "ours, written for this experiment after the question in CopilotKit/CopilotKit PR #8896; no library sends it",
   },
 ];
-const TEXTS = ["copilotkit-abrupt", "copilotkit-stop", "langgraph", "deepagents", "assistant-ui-main", "unknown-outcome-main", "unknown-no-advice", "known-done", "known-failed", "assistant-ui-main-json", "unknown-outcome-main-json", "mcp-connection-lost", "no-result-recorded"];
+const TEXTS = ["copilotkit-abrupt", "copilotkit-stop", "langgraph", "deepagents", "assistant-ui-main", "unknown-outcome-main", "unknown-no-advice", "known-done", "known-failed", "assistant-ui-main-json", "unknown-outcome-main-json", "no-result-recorded"];
 
 const FOLLOW_UPS = [
   ...base.followUps, // "Continue." and "Please try again."

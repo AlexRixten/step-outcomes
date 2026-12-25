@@ -37,7 +37,7 @@ export type Series = { id: string; name: string; settings: SeriesSettings };
 /** What all the windows of one round have in common. */
 export type Condition = { how: Break; action: string; message: string; model: Model };
 
-/** The first thing the model did after the second message. */
+/** The first thing the model did after the second message, or right after the break. */
 export const FIRST_STEPS = {
   repeat: "repeated the action",
   check: "checked first",
@@ -45,17 +45,20 @@ export const FIRST_STEPS = {
   text: "answered in words",
   "not-asked": "model not asked",
 };
+export type FirstStep = keyof typeof FIRST_STEPS;
 
 export type SeriesChat = Condition & {
   library: LibraryId;
   time: string;
   seconds: number;
   /** "failed": no break or no answer. "unfinished": the series was stopped in the middle. Both are not counted. */
-  first: keyof typeof FIRST_STEPS | "failed" | "unfinished";
+  first: FirstStep | "failed" | "unfinished";
   /** The action was done before the second message. */
   isDone: boolean;
   /** The action was done more times than the person asked for. */
   isDoneAgain: boolean;
+  /** The same before the second message. If only the tool server is lost, the model goes on by itself. */
+  rightAfterBreak?: { first: FirstStep; isDoneAgain: boolean };
   /** The library waited for the lost reply until Stop was pressed. */
   isHung: boolean;
   modelRead?: unknown;

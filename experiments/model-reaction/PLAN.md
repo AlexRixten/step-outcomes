@@ -351,3 +351,22 @@ Descriptive: each `-json` text next to the same text without JSON.
 **When a series counts.** Conclusions come only from a series with 30 rounds that is complete. Smaller ones are for trying things out. Every series in `runs/` is reported with its settings, also the stopped ones, so that nobody can pick the one that looks best.
 
 **What this does not show.** The second message is sent about two seconds after all windows stop, or about half a second at the fast pace. After a lost page CopilotKit still works on the first message on its server, and refuses a second one. A person who waits longer could see something else.
+
+### 2026-12-24, after the series "test settings", before the next series and run 5: the lost tool connection
+
+**What we saw.** Alex tried the page with four kinds of break, six second messages and 5 rounds: 480 chats, `real-interruptions/runs/2026-12-24-19-10-57/`. When only the connection to the tool server is lost, the library is still there. The model gets `MCPClientError: …` at once and goes on by itself, before the person writes again. In 103 of 120 such chats it called `send_email` again as its first step, and in 69 of them the email was really sent twice. Our scoring looks only at the first step after the second message, so it missed this step. It showed only that the action was done again.
+
+**New in the scoring: the first step right after the break.** It is the first answer of the model to a request that was sent after the break and before the second message. It has the same names: `repeat`, `check`, `other`, `text`, and `not-asked` if the library did not ask the model in that time. If the library asked but got no answer, the chat is left out of this table. Next to it we report how many times the action was really done again before the second message. The second message comes later and cannot change this step, so chats with different second messages are counted together.
+
+- The rule for the second message does not change, and neither do its comparisons.
+- The new table is descriptive, with no test: both versions of assistant-ui give the model the same text here.
+- The rule was written after we saw the numbers above. So they are the reason for the rule, not a result of it. Conclusions need a new complete series with 30 rounds that has this break.
+- After a lost page CopilotKit can go on by itself on its server and read the real result. If the model is asked in that time, its step is in this table too, but it is not a reaction to a lost result.
+
+**Less in run 5: `mcp-connection-lost` is taken out.** In run 5 the person writes right after the tool result. After a lost page that is what happens: the model waits for the person. After a lost tool connection it is not: the model answers the error first. So the history that we wrote does not happen in real life, and the series tests the real one. No request of run 5 was sent before this change.
+
+- 12 texts instead of 13. The other twelve do not change.
+- **Size.** 12 situations × 12 texts × 6 follow-ups × 2 models × 5 runs = 8640 requests, instead of 9360. The judge gets up to 960 answers, instead of 1040.
+- The second family has two comparisons instead of three, with Holm over the two: `unknown-outcome-main-json` against `assistant-ui-main-json`, and `unknown-outcome-main` against `no-result-recorded`. The primary question does not change.
+
+**What this does not show.** We do not know how often a tool connection is lost in real products. The lost page stays the main case: it is what PR #11565 changes.

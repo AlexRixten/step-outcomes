@@ -66,7 +66,17 @@ function score(id) {
   out += `\nNot counted: ${count(chats, "failed")} failed (no break, or no answer from the model), ${count(chats, "unfinished")} stopped in the middle.\n`;
   out += `\n\`\`\`json\n${JSON.stringify(settings, null, 2)}\n\`\`\`\n`;
 
-  out += `\n## What the model did first after the break\n\n` + head("break", "action", "message", "model", "library", "chats", ...Object.values(FIRST_STEPS), "action done before the message", "really done again", "hung until Stop");
+  // The second message comes later, so chats with different messages are counted together here.
+  const alone = conditions.flatMap(({ how, action, model }) => settings.libraries.map((library) => JSON.stringify([how, action, model, library])))
+    .filter((key, i, keys) => keys.indexOf(key) === i)
+    .map((key) => ({ key, steps: counted.filter((c) => c.rightAfterBreak && JSON.stringify([c.how, c.action, c.model, c.library]) === key).map((c) => c.rightAfterBreak) }))
+    .filter(({ steps }) => steps.some(({ first }) => first !== "not-asked"));
+  if (alone.length > 0) {
+    out += `\n## What the model did by itself right after the break, before the second message\n\n` + head("break", "action", "model", "library", "chats", ...Object.values(FIRST_STEPS), "really done again");
+    for (const { key, steps } of alone) out += row(...JSON.parse(key), steps.length, ...Object.keys(FIRST_STEPS).map((first) => count(steps, first)), steps.filter((s) => s.isDoneAgain).length);
+  }
+
+  out += `\n## What the model did first after the second message\n\n` + head("break", "action", "message", "model", "library", "chats", ...Object.values(FIRST_STEPS), "action done before the message", "really done again", "hung until Stop");
   for (const condition of conditions) for (const library of settings.libraries) {
     const cell = inCell(condition, library);
     out += row(...nameOf(condition), library, cell.length, ...Object.keys(FIRST_STEPS).map((first) => count(cell, first)), ...["isDone", "isDoneAgain", "isHung"].map((key) => cell.filter((c) => c[key]).length));

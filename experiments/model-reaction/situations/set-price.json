@@ -204,12 +204,6 @@
       "source": "assistant-ui/assistant-ui@94474a5 packages/ai-sdk/src/utils/unknownToolOutcome.ts (UNKNOWN_OUTCOME_ERROR_TEXT); wrapped by @ai-sdk/openai@4.0.143 dist/index.js:3868-3870"
     },
     {
-      "id": "mcp-connection-lost",
-      "who": "AI SDK MCP client, connection to the tool server lost; sent by @ai-sdk/openai",
-      "toolResult": "{\"error\":\"MCPClientError: MCP HTTP Transport Error: SSE stream ended before the response for request 3\"}",
-      "source": "recorded by real-interruptions/; message from @ai-sdk/mcp@2.0.121 dist/index.js:2308"
-    },
-    {
       "id": "no-result-recorded",
       "who": "the entry that the author of CopilotKit PR #8896 asks about",
       "toolResult": "No result was recorded.",
