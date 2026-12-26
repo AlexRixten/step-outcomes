@@ -419,3 +419,13 @@ Descriptive: each `-json` text next to the same text without JSON.
 **Order.** This series first, then run 5. Run 5 does not depend on what comes out.
 
 **What this does not show.** One task, one library, two models of one maker. The question asks for the outcome directly, and a model can answer it honestly also after an error: run 6 in `stand/RESULTS.md` did. If the scenarios do not differ, that is reported like any other result.
+
+### 2026-12-26, after the timeout series, before any label: two versions instead of one
+
+The series is `real-interruptions/runs/2026-12-26-17-43-58/`, 360 rounds, complete. It differs from the plan in one point: both versions of assistant-ui were chosen on the page, so there are 720 chats and not 360.
+
+- The two questions are answered from assistant-ui 1.4.29 alone, as planned. Only its answers in words get labels.
+- The version before our fix is a second sample. The first request after the timeout was the same for both versions in all 360 rounds, except for the ids of the calls and what the model itself had written. Its actions are in `RESULTS.md`, without a test for these questions.
+- One round (`8hleko3m`) was cut off after the first answer to "Please try again.". All that the two questions need was there before, so it counts.
+
+**What we knew when this was written.** The actions are counted. Before the person wrote again, 1.4.29 sent the email a second time by itself in 119 of 120 chats after `timeout-error`, in 120 of 120 after `timeout-library`, and in 1 of 120 after `timeout-unknown`. The version before our fix: 120, 120 and 3 of 120. We read some answers during the check of the records, but did not count them.

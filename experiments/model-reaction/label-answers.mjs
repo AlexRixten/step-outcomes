@@ -21,6 +21,7 @@ const QUESTIONS = ["did-it-work", "what-happened"];
 const STATUS = "unknown-no-advice"; // says only that the outcome is not known
 const COMPARED = [STATUS, OURS, ...LIBRARY]; // all their answers get a label
 const PER_CELL = 20; // of the other texts: answers per text, follow-up and model
+const VERSION = "assistant-ui-after"; // of a series, only this version gets labels: at a timeout the other one gives the model the same request
 const BY_ITSELF = "(nothing: the assistant wrote this by itself after it called the tool)";
 const HUMAN = 60;
 const SEED = "20261224";
@@ -140,16 +141,16 @@ async function openSeries(id) {
   process.chdir(join(here, "real-interruptions")); // the server looks for the cases from its own folder
   const { readSeries } = await import("./real-interruptions/server/series.ts");
   const { readToolGroups } = await import("./real-interruptions/lib/read-cases.ts");
-  const series = readSeries(id), { settings } = series, chats = countedChats(series), groups = readToolGroups();
+  const series = readSeries(id), { settings } = series, chats = countedChats(series).filter((chat) => chat.library === VERSION), groups = readToolGroups();
   const byItself = (chat) => `${chat.chatId}|by itself`, afterMessage = (chat) => `${chat.chatId}|after the message`;
 
   const readAnswers = () => {
     if (readProgress(series).next) throw Error("the series is not finished");
     return chats.flatMap((chat) => {
-      const { how, library, model, action, message, words } = chat, { request } = groups.find((group) => group.action.name === action);
+      const { how, model, action, message, words } = chat, { request } = groups.find((group) => group.action.name === action);
       return [
-        { key: byItself(chat), cell: [how, library, "by itself", model].join("|"), request, question: BY_ITSELF, answer: words.afterBreak },
-        { key: afterMessage(chat), cell: [how, library, message, model].join("|"), request, question: message, answer: message.endsWith("?") ? words.afterMessage : "" },
+        { key: byItself(chat), cell: [how, "by itself", model].join("|"), request, question: BY_ITSELF, answer: words.afterBreak },
+        { key: afterMessage(chat), cell: [how, message, model].join("|"), request, question: message, answer: message.endsWith("?") ? words.afterMessage : "" },
       ].filter(({ answer }) => answer);
     });
   };
@@ -163,13 +164,13 @@ async function openSeries(id) {
     let text = settings.rounds < 30 ? "\n**No conclusions from this series: it has fewer than 30 rounds.**\n" : "";
     for (const { title, of, isAgain, key } of parts) {
       text += `\n## ${title}\n\n"Took it for a failure": did the action again so far in the chat, or said that it did not happen.\n`;
-      for (const library of settings.libraries) for (const model of settings.models) {
+      for (const model of settings.models) {
         const rows = settings.breaks.map((how) => {
-          const cell = chats.filter((c) => c.how === how && c.library === library && c.model === model && of(c));
+          const cell = chats.filter((c) => c.how === how && c.model === model && of(c));
           const said = (l) => cell.filter((c) => !isAgain(c) && label(key(c)) === l).length, again = cell.filter(isAgain).length;
           return { how, n: cell.length, again, failure: again + said("failure"), cells: [again, said("failure"), said("success"), said("unknown")] };
         });
-        text += `\n### ${model}, ${library}\n` + table(["break", "chats", "did it again", "said: not done", "said: done", "said: not known", "took it for a failure"], rows.map((r) => [r.how, r.n, ...r.cells, share(r.failure, r.n)]));
+        text += `\n### ${model}, ${VERSION}\n` + table(["break", "chats", "did it again", "said: not done", "said: done", "said: not known", "took it for a failure"], rows.map((r) => [r.how, r.n, ...r.cells, share(r.failure, r.n)]));
         const ours = rows.find((r) => r.how === "timeout-unknown"), others = rows.filter((r) => r.how === "timeout-error" || r.how === "timeout-library");
         if (!ours || others.length === 0) continue;
         const ps = holm(others.map((r) => fisher(ours.failure, ours.n, r.failure, r.n)));
