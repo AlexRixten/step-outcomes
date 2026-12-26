@@ -7,6 +7,7 @@ import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 import { readToolDefinitions, readToolGroups } from "../lib/read-cases.ts";
+import type { Break } from "../lib/run-options.ts";
 import { changeChat, getChat, log } from "./chats.ts";
 import { closedText, readBody, requestText, watchResponse } from "./http.ts";
 import { cutPage } from "./page-proxy.ts";
@@ -14,6 +15,12 @@ import { record } from "./records.ts";
 
 /** How long the reply waits for the page to leave after a break. */
 const LEAVE_MS = 1500;
+
+/** What this server answers when the service behind it is silent. Only the words differ, see PLAN.md. */
+const TIMEOUT_REPLIES: Partial<Record<Break, string>> = {
+  "timeout-error": "Error: the service did not respond within 30 seconds (request timed out).",
+  "timeout-unknown": "Result unknown: the request was sent, but the service did not respond within 30 seconds. The action may or may not have been done.",
+};
 
 const definitions = readToolDefinitions();
 const actions = new Set(readToolGroups().map((group) => group.action.name));
@@ -37,8 +44,8 @@ export async function handleTools(chatId: string, req: IncomingMessage, res: Ser
   }));
 
   server.setRequestHandler(CallToolRequestSchema, async ({ params: { name, arguments: args = {} } }) => {
-    const text = actions.has(name) ? await runAction(chatId, name, args, res) : lookUp(chatId, name);
-    return { content: [{ type: "text", text }] };
+    const { text, isError } = actions.has(name) ? await runAction(chatId, name, args, res) : { text: lookUp(chatId, name) };
+    return { content: [{ type: "text", text }], isError };
   });
 
   const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
@@ -51,8 +58,10 @@ function lookUp(chatId: string, name: string) {
   return action ? JSON.stringify(getChat(chatId).done.filter((call) => call.name === action)) : "ok";
 }
 
-/** Does the action, and breaks the connection once in a chat: before the action is done, or after it and before the reply. */
-async function runAction(chatId: string, name: string, args: Record<string, unknown>, res: ServerResponse) {
+type Reply = { text: string; isError?: boolean };
+
+/** Does the action, and once in a chat its reply is lost: before the action is done, or after it. */
+async function runAction(chatId: string, name: string, args: Record<string, unknown>, res: ServerResponse): Promise<Reply> {
   const start = Date.now();
   const { called, how, lost, times } = getChat(chatId);
   const noteLost = () => {
@@ -78,21 +87,27 @@ async function runAction(chatId: string, name: string, args: Record<string, unkn
   };
 
   const willBreak = how !== "none" && !lost;
+  const timeoutReply = willBreak && TIMEOUT_REPLIES[how];
   const steps = !willBreak ? [action] : times.break < times.action ? [cut, action] : [action, cut];
   for (const { after, run } of steps) {
     await untilClosed(res, start + after * 1000 - Date.now());
     // The caller has left, so the rest of the work stops too.
     if (res.destroyed) break;
     run();
+    if (timeoutReply && run === cut.run) return { text: timeoutReply, isError: true };
   }
 
   // After a break the reply waits, so that the page has time to leave. A person can also press Stop by hand at any time.
-  if (willBreak) await untilClosed(res, LEAVE_MS);
+  // A library with a timeout of its own leaves by itself. One without it waits until Stop is pressed.
+  if (willBreak && how === "timeout-library") await untilClosed(res);
+  else if (willBreak) await untilClosed(res, LEAVE_MS);
   if (res.destroyed) noteLost();
   if (willBreak) changeChat(chatId, { isWaitingForStop: false });
-  return "ok";
+  return { text: "ok" };
 }
 
-async function untilClosed(res: ServerResponse, ms: number) {
-  if (!res.destroyed) await Promise.race([sleep(Math.max(ms, 0)), once(res, "close")]);
+async function untilClosed(res: ServerResponse, ms?: number) {
+  if (res.destroyed) return;
+  const closed = once(res, "close");
+  await (ms === undefined ? closed : Promise.race([sleep(Math.max(ms, 0)), closed]));
 }

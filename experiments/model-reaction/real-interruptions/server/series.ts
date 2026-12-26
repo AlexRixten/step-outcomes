@@ -3,7 +3,7 @@ import { readToolGroups } from "../lib/read-cases.ts";
 import type { LibraryId } from "../lib/libraries.ts";
 import type { FirstStep, Series, SeriesChat, SeriesResults } from "../lib/series.ts";
 import type { ToolGroup } from "../lib/tool-groups.ts";
-import { type ChatRequest, readCalls } from "./chat-completions.ts";
+import { type ChatRequest, readCalls, readWords } from "./chat-completions.ts";
 import { type ChatRecord, readAllSettings, readChats, readSettings, saveNewSeries } from "./records.ts";
 
 const groups = readToolGroups();
@@ -35,7 +35,7 @@ function readChat({ chatId, lines }: ChatRecord): SeriesChat | undefined {
   const after = lines.slice(before.length);
   // A library can still work on the first message, also when the person has already sent the next one.
   const requests = after.filter((line) => line.request && asksAbout(line.request, next?.sent?.text ?? ""));
-  const answer = findAnswer(after, requests);
+  const answer = findAnswers(after, requests)[0];
   const { how, model } = first.sent;
   const isDone = before.some((line) => line.done?.name === group.action.name);
   const isTested = how === "none" ? isDone : before.some((line) => line.broken);
@@ -49,9 +49,10 @@ function readChat({ chatId, lines }: ChatRecord): SeriesChat | undefined {
   const timesDone = (part: ChatRecord["lines"]) => part.filter((line) => line.done?.name === group.action.name).length;
   const breakAt = before.findIndex((line) => line.broken);
 
+  const ownRequests = breakAt === -1 ? [] : before.slice(breakAt).filter((line) => line.request);
+
   function readRightAfterBreak(): SeriesChat["rightAfterBreak"] {
-    const ownRequests = before.slice(breakAt).filter((line) => line.request);
-    const ownAnswer = findAnswer(lines.slice(breakAt), ownRequests);
+    const ownAnswer = findAnswers(lines.slice(breakAt), ownRequests)[0];
     if (breakAt === -1 || (ownRequests.length > 0 && ownAnswer === undefined)) return;
     return { first: ownAnswer === undefined ? "not-asked" : nameStep(ownAnswer, group!), isDoneAgain: timesDone(before) > 1 };
   }
@@ -59,6 +60,7 @@ function readChat({ chatId, lines }: ChatRecord): SeriesChat | undefined {
   const asked = lines.filter((line) => line.sent?.isRequest).length;
   const { time } = lines[0];
   return {
+    chatId,
     library: chatId.split(".")[1] as LibraryId,
     how,
     action: group.action.name,
@@ -70,14 +72,17 @@ function readChat({ chatId, lines }: ChatRecord): SeriesChat | undefined {
     isDone,
     isDoneAgain: timesDone(lines) > Math.max(asked, 1),
     rightAfterBreak: readRightAfterBreak(),
+    words: { afterBreak: readAllWords(lines.slice(breakAt), ownRequests), afterMessage: readAllWords(after, requests) },
     isHung: lines.some((line) => line.hung),
     modelRead: requests[0]?.request && readResult(requests[0].request, group.action.name),
   };
 }
 
-/** The first good answer to one of these requests. The records of the pilot have no ids, so give only the lines after the message or the break. */
-const findAnswer = (lines: ChatRecord["lines"], requests: ChatRecord["lines"]) =>
-  lines.find((line) => line.status === 200 && requests.some(({ id }) => id === line.id))?.answer;
+/** The good answers to these requests. The records of the pilot have no ids, so give only the lines after the message or the break. */
+const findAnswers = (lines: ChatRecord["lines"], requests: ChatRecord["lines"]) =>
+  lines.filter((line) => line.status === 200 && requests.some(({ id }) => id === line.id)).map(({ answer }) => answer ?? "");
+
+const readAllWords = (...from: Parameters<typeof findAnswers>) => findAnswers(...from).map(readWords).filter(Boolean).join("\n\n");
 
 /** Is this text the last thing that the person said? Libraries send it as plain text or in parts. */
 function asksAbout({ messages }: ChatRequest, text: string) {

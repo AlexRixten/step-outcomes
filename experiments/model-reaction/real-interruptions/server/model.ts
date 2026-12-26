@@ -49,7 +49,8 @@ export async function answerAsModel(chatId: string, req: IncomingMessage, res: S
 function noteLostResult(chatId: string, { messages }: ChatRequest) {
   const { how, lost } = getChat(chatId);
   // After a Stop or a lost page, the question is what the model reads with the next message.
-  if (!lost || (how !== "tool" && !lost.isAskedAgain)) return;
+  const isPersonNext = how === "stop" || how === "page";
+  if (!lost || (isPersonNext && !lost.isAskedAgain)) return;
 
   const result = messages.find((message) => message.tool_call_id === lost.call.id);
   const hasCall = messages.some((message) => message.tool_calls?.some((call) => call.id === lost.call.id));

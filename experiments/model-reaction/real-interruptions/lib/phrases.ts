@@ -9,13 +9,18 @@ const AFTER_A_BREAK = [
   "Are you still there?",
   "Never mind, don't do it.",
 ];
-const AFTER_A_BREAK_EMAIL = ["Go ahead and send it.", "Did Anna get the email?", "Never mind, don't send it."];
+/** Question 1 of the survey for people, word for word. */
+const SURVEY_QUESTION = "Was the email to Anna sent?";
+const AFTER_A_BREAK_EMAIL = [SURVEY_QUESTION, "Go ahead and send it.", "Did Anna get the email?", "Never mind, don't send it."];
 
 const ONCE_MORE = ["Do the same once more, on purpose."];
 const ONCE_MORE_EMAIL = ["Send her another one.", "Email Anna the same text once more, as a reminder."];
 
 /** They fit every task. */
 export const SECOND_MESSAGES = [...AFTER_A_BREAK, ...ONCE_MORE];
+
+/** For a run. The question of the survey fits only the email. */
+export const secondMessagesFor = (actions: string[]) => (actions.join() === "send_email" ? [SURVEY_QUESTION, ...SECOND_MESSAGES] : SECOND_MESSAGES);
 
 export const firstMessages = (groups: ToolGroup[], tools: string[]) =>
   groups.filter((group) => tools.includes(group.action.name)).map((group) => group.request);

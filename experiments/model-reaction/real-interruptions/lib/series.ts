@@ -48,6 +48,7 @@ export const FIRST_STEPS = {
 export type FirstStep = keyof typeof FIRST_STEPS;
 
 export type SeriesChat = Condition & {
+  chatId: string;
   library: LibraryId;
   time: string;
   seconds: number;
@@ -59,6 +60,8 @@ export type SeriesChat = Condition & {
   isDoneAgain: boolean;
   /** The same before the second message. If only the tool server is lost, the model goes on by itself. */
   rightAfterBreak?: { first: FirstStep; isDoneAgain: boolean };
+  /** All that the person could read: written by the model itself after the break, and after the second message. */
+  words: { afterBreak: string; afterMessage: string };
   /** The library waited for the lost reply until Stop was pressed. */
   isHung: boolean;
   modelRead?: unknown;

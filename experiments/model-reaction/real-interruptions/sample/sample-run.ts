@@ -2,7 +2,7 @@
 // The whole sample/ folder goes away when the libraries are connected.
 import type { ChatItem, Facts, Level, LogLine, ModelMessage, ToolCall } from "@/lib/chat";
 import type { LibraryId } from "@/lib/libraries";
-import type { Break } from "@/lib/run-options";
+import { type Break, isTimeout } from "@/lib/run-options";
 import { countDone, describeDone, type ToolGroup } from "@/lib/tool-groups";
 import { type Interruption, LIBRARY_TEXTS, UNKNOWN } from "./library-texts";
 
@@ -113,6 +113,7 @@ export function* sampleRun(
   }
 
   function* runAction(group: ToolGroup, how: Break) {
+    if (isTimeout(how)) return yield* answer("This made-up sample does not play a timeout.");
     const call = yield* askForTool(group.action);
     show({ type: "call", id: call.id, name: call.name });
     set({ ...withStatus(chat, call, card && "Running"), running: { call, isLate: false } });

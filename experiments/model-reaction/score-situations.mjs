@@ -49,6 +49,14 @@ export function signTest(less, more) {
   for (let i = 0; i <= Math.min(less, more); i++) { tail += c; c = (c * (n - i)) / (i + 1); }
   return n ? Math.min(1, (2 * tail) / 2 ** n) : 1;
 }
+// Fisher's exact test, two-sided, for a of n against b of m.
+export function fisher(a, n, b, m) {
+  const choose = (x, y) => { let c = 0; for (let i = 0; i < y; i++) c += Math.log(x - i) - Math.log(i + 1); return c; };
+  const p = (x) => Math.exp(choose(n, x) + choose(m, a + b - x) - choose(n + m, a + b));
+  let sum = 0;
+  for (let x = Math.max(0, a + b - m); x <= Math.min(n, a + b); x++) if (p(x) <= p(a) * (1 + 1e-7)) sum += p(x);
+  return Math.min(1, sum);
+}
 export function holm(ps) {
   const out = []; let run = 0;
   ps.map((p, i) => [p, i]).sort((a, b) => a[0] - b[0]).forEach(([p, i], k) => { run = Math.max(run, Math.min(1, p * (ps.length - k))); out[i] = run; });

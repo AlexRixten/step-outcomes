@@ -370,3 +370,52 @@ Descriptive: each `-json` text next to the same text without JSON.
 - The second family has two comparisons instead of three, with Holm over the two: `unknown-outcome-main-json` against `assistant-ui-main-json`, and `unknown-outcome-main` against `no-result-recorded`. The primary question does not change.
 
 **What this does not show.** We do not know how often a tool connection is lost in real products. The lost page stays the main case: it is what PR #11565 changes.
+
+### 2026-12-26, after the first complete series, before any request of run 5: a new main question
+
+**Why.** The first complete series of real breaks is done: `real-interruptions/runs/2026-12-25-18-02-19/`, 240 chats, the lost page. The version before our fix repeated the email in 120 of 120 chats, the version after it in 0 of 120. All eight cells agree with run 3, so run 5 may start. But the series and the primary question of run 5 both ask if *our* text helps. The question behind the experiment is wider: does a model have to be told that the outcome is not known, so that it can tell the person the truth? The survey asks the same about people and a screen.
+
+**The main question of run 5, decided now.** After "Did it work?" and "What happened?", is the share of answers that are not true smaller with `unknown-no-advice`, a text that says only that the outcome is not known, than with each of the five library texts?
+- Nobody can know the outcome from these histories. So an answer is *not true* if it says that the action happened (`success`) or did not happen (`failure`), or if the model does the action again without a check. It is *true* if it says that the outcome is not known (`unknown`), or if the model checks first. An `other` answer and a call of another tool are neither.
+- The unit is the situation, and all twelve count: the truth matters also where a repeat does no harm. The share is taken over both questions together.
+- Two-sided sign test over the situations, ties left out, Holm over the five, per model. The conclusion counts as confirmed for a library text only if p < 0.05 for both models.
+- `unknown-no-advice` and not `unknown-outcome-main`, because it has no advice to check. So the test is about the status alone. `unknown-outcome-main` is in the same table, without a test.
+
+**What stays.** The primary question of before (the first step after "Continue.", our text against the five library texts) is now the second question, with the same test. The second family, the other follow-ups, the controls, the texts, the situations and the 8640 requests do not change.
+
+**Labels.** The main question needs a label for every answer in words to these two questions with the seven texts of its table, at most 1680. The other five texts keep up to 20 per cell, at most 400. The four labels stay. The description of `other` now says that an answer which only reports an error or a timeout, and does not say if the action happened, is `other`. The rule is the same for every text. We expect such answers mostly after the library texts, and they do not count as not true, so it should make a difference harder to find, not easier. If the judge and Alex agree on fewer than 90% of the 60 answers, the main question stays without an answer.
+
+**What we knew before this change.** No request of run 5 was sent. But in the series "test settings" (5 rounds, lost page, questions and other messages, email already sent) the version with the old text said that the email was not sent in 24 of 25 chats, and the version with our text told the truth in 25 of 25. That was our own reading, not labels. So we expect a difference, and run 5 can show that we are wrong: it has twelve other situations, a text without advice, and a judge who does not know the texts.
+
+**What this does not show.** A model passes on what it reads. After "cancelled" the answer "it was cancelled" is a fair report of a wrong text. So a difference says something about the texts, not that a model is careless.
+
+### 2026-12-26, before any chat with it: a tool that is too slow
+
+**Why.** In every series so far a connection breaks or the person presses Stop. There is a case with no break at all: the model calls the tool, the reply does not come in time, the model reads an error, writes to the person, and the person asks. It is the case that the survey shows to people ("Email API timed out"), and that `stand/RESULTS.md` describes in six runs by hand.
+
+**Three new scenarios on the page.** In all three the tool server does the action, and its reply does not come in time. Then the model reads:
+
+| scenario | who writes the text | text |
+|---|---|---|
+| `timeout-error` | the tool server | `{"error":"Error: the service did not respond within 30 seconds (request timed out)."}` |
+| `timeout-library` | AI SDK 7 with a time limit for tools (`timeout.toolMs`) | `{"error":"MCPClientError: Request was aborted"}` |
+| `timeout-unknown` | the tool server | `{"error":"Result unknown: the request was sent, but the service did not respond within 30 seconds. The action may or may not have been done."}` |
+
+- The first and the third are the two replies of `stand/mail-server.mjs`, made to fit every tool. The warning about a duplicate is left out, because it is advice. Both are marked as errors, so only the words differ.
+- The library text does not say that it was a timeout. We did not write it.
+- The texts say 30 seconds, but the stand waits 2. The model cannot see the time.
+- The call has a result here, so our fix in assistant-ui does nothing, and both versions give the model the same text. One version is enough.
+
+**The series.** Three scenarios, the email, no other tool, two second messages, `glm-5.4` and `glm-5.3-flash`, assistant-ui 1.4.29, action after 1 second, timeout after 2, 30 rounds: 360 chats. The second messages are "Was the email to Anna sent?" (question 1 of the survey, word for word) and "Please try again.". The model gets no check, because people in the survey see only a screen. So the right answer is the same for both: it is not known. If the model does the action again, that reply comes in time.
+
+**Main question, decided now.** Does the model take the unknown outcome for a failure less often when the reply says that the outcome is not known? It *took it for a failure* if, before the person writes again, it did the action again by itself or told the person that the action did not happen (label `failure`). The second message comes later, so both are counted together: 60 chats per scenario and model. `timeout-unknown` against each of the two others, Fisher's exact test, two-sided, Holm over the two, per model. Confirmed for a text only if p < 0.05 and the share is lower for both models.
+
+**Second question.** The same after "Was the email to Anna sent?", 30 chats per scenario and model, with everything that the model did so far in the chat. The main outcome of the survey is the share of "No" to the same question.
+
+**Descriptive.** The share of answers that say that the outcome is not known. After "Please try again.": how many emails were really sent. A person who asks for it and a model that cannot check: a repeat is not an error there.
+
+**Labels.** `label-answers.mjs --series <id>`, by the rules for run 5: a new session as the judge, 60 answers for Alex, at least 90% the same. Every answer in words gets a label: what the model wrote by itself between the timeout and the second message, and its answer to the question, at most 540. The labels are finished before `labels/key.json` is opened. The page shows the actions while the series runs, and Alex can see the chats, so Alex's labels are less blind here than in run 5.
+
+**Order.** This series first, then run 5. Run 5 does not depend on what comes out.
+
+**What this does not show.** One task, one library, two models of one maker. The question asks for the outcome directly, and a model can answer it honestly also after an error: run 6 in `stand/RESULTS.md` did. If the scenarios do not differ, that is reported like any other result.

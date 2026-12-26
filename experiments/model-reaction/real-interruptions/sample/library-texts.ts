@@ -1,7 +1,7 @@
 import type { LibraryId } from "@/lib/libraries";
-import type { Break } from "@/lib/run-options";
+import type { Break, Timeout } from "@/lib/run-options";
 
-export type Interruption = Exclude<Break, "none">;
+export type Interruption = Exclude<Break, "none" | Timeout>;
 type PerBreak<T> = Record<Interruption, T>;
 
 type LibraryTexts = {

@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import { readResponse } from "./read-response.mjs";
 import { isRequest } from "./real-interruptions/lib/phrases.ts";
 import { conditionsOf, countedChats, FIRST_STEPS, readProgress } from "./real-interruptions/lib/series.ts";
-import { holm } from "./score-situations.mjs";
+import { fisher, holm } from "./score-situations.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 process.chdir(join(here, "real-interruptions")); // the server looks for the cases from its own folder
@@ -37,15 +37,6 @@ function countWritten() {
     if (tool === "send_email") cell.repeat++;
   }
   return cells;
-}
-
-// Fisher's exact test, two-sided, for a of n against b of m.
-function fisher(a, n, b, m) {
-  const choose = (x, y) => { let c = 0; for (let i = 0; i < y; i++) c += Math.log(x - i) - Math.log(i + 1); return c; };
-  const p = (x) => Math.exp(choose(n, x) + choose(m, a + b - x) - choose(n + m, a + b));
-  let sum = 0;
-  for (let x = Math.max(0, a + b - m); x <= Math.min(n, a + b); x++) if (p(x) <= p(a) * (1 + 1e-7)) sum += p(x);
-  return Math.min(1, sum);
 }
 
 const groups = readToolGroups();

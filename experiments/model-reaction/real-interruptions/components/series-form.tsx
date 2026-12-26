@@ -2,7 +2,7 @@ import { useState } from "react";
 import { areAmong, useSaved } from "@/hooks/use-saved-choice";
 import { drawSettings } from "@/lib/draw-settings";
 import { LIBRARIES, type LibraryId } from "@/lib/libraries";
-import { SECOND_MESSAGES } from "@/lib/phrases";
+import { secondMessagesFor } from "@/lib/phrases";
 import { BREAKS, LATER_MODELS, MODELS } from "@/lib/run-options";
 import { conditionsOf, describeDuration, EXTRAS, PACES, type Series, secondsPerRound, type SeriesSettings } from "@/lib/series";
 import type { ToolGroup } from "@/lib/tool-groups";
@@ -40,7 +40,8 @@ export function SeriesForm({ groups, connected, isRunning, onStart }: Props) {
   const { rounds, libraries, messages } = settings;
   const roundCount = conditionsOf(settings).length * rounds;
   const chatCount = roundCount * libraries.length;
-  const ownMessages = messages.filter((message) => !SECOND_MESSAGES.includes(message));
+  const readyMessages = secondMessagesFor(settings.actions);
+  const ownMessages = messages.filter((message) => !readyMessages.includes(message));
 
   return (
     <div className="grid gap-3.5">
@@ -49,7 +50,7 @@ export function SeriesForm({ groups, connected, isRunning, onStart }: Props) {
       <Choices title="The model also gets" options={EXTRAS} selected={settings.extras} onChange={(extras) => change({ extras })} />
       <Choices
         title="Message after the break, each in its own chats"
-        options={Object.fromEntries([...SECOND_MESSAGES, ...ownMessages].map((message) => [message, message]))}
+        options={Object.fromEntries([...readyMessages, ...ownMessages].map((message) => [message, message]))}
         selected={messages}
         onChange={(messages) => change({ messages })}
       >

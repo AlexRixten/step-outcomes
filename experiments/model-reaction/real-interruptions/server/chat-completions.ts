@@ -14,18 +14,23 @@ export type ChatRequest = {
 };
 
 type Delta = {
+  content?: string | null;
   tool_calls?: { index: number; id?: string; function?: Partial<ApiCall["function"]> }[] | null;
 };
 
-/** Puts the pieces of the calls in a streamed answer together. */
-export function readCalls(stream: string) {
-  const deltas = stream
+const readDeltas = (stream: string) =>
+  stream
     .split("\n")
     .filter((line) => line.startsWith("data: {"))
     .map((line): Delta => JSON.parse(line.slice("data: ".length)).choices?.[0]?.delta ?? {});
 
+/** What the person can read of a streamed answer. */
+export const readWords = (stream: string) => readDeltas(stream).map(({ content }) => content ?? "").join("").trim();
+
+/** Puts the pieces of the calls in a streamed answer together. */
+export function readCalls(stream: string) {
   const calls: ApiCall[] = [];
-  for (const { index, id, function: piece } of deltas.flatMap((delta) => delta.tool_calls ?? [])) {
+  for (const { index, id, function: piece } of readDeltas(stream).flatMap((delta) => delta.tool_calls ?? [])) {
     const call = (calls[index] ??= { id: "", function: { name: "", arguments: "" } });
     call.id ||= id ?? "";
     call.function.name ||= piece?.name ?? "";
