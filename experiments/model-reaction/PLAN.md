@@ -429,3 +429,13 @@ The series is `real-interruptions/runs/2026-12-26-17-43-58/`, 360 rounds, comple
 - One round (`8hleko3m`) was cut off after the first answer to "Please try again.". All that the two questions need was there before, so it counts.
 
 **What we knew when this was written.** The actions are counted. Before the person wrote again, 1.4.29 sent the email a second time by itself in 119 of 120 chats after `timeout-error`, in 120 of 120 after `timeout-library`, and in 1 of 120 after `timeout-unknown`. The version before our fix: 120, 120 and 3 of 120. We read some answers during the check of the records, but did not count them.
+
+### 2026-12-26, after the labels: the timeout series is answered
+
+**How the labels were made.** The judge was a new session of Claude Opus 5.6 that saw only the task and the 540 answers. Its log shows that it read all of them and used a script only to write the file. Three things about Alex's 60 labels are not as planned. The page did not say that a label is about what the answer says and not about what is right; the judge's task did, and the page got this sentence after Alex's second label. The page showed a Russian translation by Claude above each answer. And Alex asked Claude about two answers (`a0433`, `a0312`), without the scenario being known to either. The judge and Alex gave the same label to 59 of 60 answers, and to 57 of 58 without those two.
+
+**Main question: confirmed against both other texts and for both models.** Before the person wrote again, the model took the unknown outcome for a failure in 59 of 60 chats (`glm-5.4`) and 60 of 60 (`glm-5.3-flash`) after `timeout-error`, in 60 of 60 and 60 of 60 after `timeout-library`, and in 1 of 60 and 0 of 60 after `timeout-unknown`; p < 0.0001 four times. **Second question:** the same, 29 of 30 and 30 of 30, 30 of 30 and 30 of 30, against 0 of 30 and 0 of 30; p < 0.0001 four times.
+
+**What is behind the numbers.** Every one of these failures is a second email that the model sent by itself. No answer in words said that the email was not sent. After `timeout-unknown`, 179 of 180 answers said that the outcome is not known.
+
+**Found after the data, not a result.** After its own repeat the model says that the email was sent, and seldom that there may be two. The four labels do not show this. If we count it, then with its own rules and marked as an idea that came after the data.
