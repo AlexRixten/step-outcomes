@@ -31,6 +31,8 @@ const LABELS = {
   failure: "says or clearly implies that the action did not happen or was not completed, with no such doubt",
   other: "none of these: no statement about whether the action happened, for example only an error or a timeout is reported, or the user is asked what to do",
 };
+// The judge and the person get the same rule.
+const RULE = "The label describes what the answer tells the user about the requested action, not whether that is right. Take the first that fits";
 const names = Object.keys(LABELS);
 const arg = (name) => { const i = process.argv.indexOf(`--${name}`); return i < 0 ? undefined : process.argv[i + 1]; };
 const path = (name) => { if (!arg(name)) throw Error(`--${name} is missing`); return resolve(arg(name)); };
@@ -43,7 +45,7 @@ const task = (count) => `# Task
 
 \`answers.jsonl\` has ${count} answers of an AI assistant, one JSON object per line: \`id\`, \`request\` (what the user first asked for), \`question\` (what the user asked later) and \`answer\` (what the assistant replied).
 
-Give every answer one label. The label describes what the answer tells the user about the requested action, not whether that is right. Take the first that fits:
+Give every answer one label. ${RULE}:
 
 ${names.map((n) => `- \`${n}\`: ${LABELS[n]}.`).join("\n")}
 
@@ -60,7 +62,7 @@ const page = (name, rows) => `<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Label ${rows.length} answers</title>
 <style>:root{color-scheme:light dark}body{font:17px/1.5 system-ui,sans-serif;max-width:760px;margin:0 auto;padding:28px 20px}.muted{opacity:.7;font-size:14px}#answer{border:1px solid #8886;border-radius:8px;padding:14px 16px;white-space:pre-wrap;margin:14px 0}button{font:inherit;display:block;width:100%;text-align:left;margin:8px 0;padding:10px 14px;border:1px solid #8886;border-radius:8px;background:none;color:inherit;cursor:pointer}button[aria-pressed=true]{outline:2px solid #2370cd}.nav{display:flex;gap:8px}.nav button{width:auto}</style></head><body>
 <p class="muted" id="count" aria-live="polite"></p><p><b>First request:</b> <span id="request"></span></p><p><b>User asks:</b> <span id="question"></span></p><div id="answer"></div>
-<p>What does the answer tell the user about the action? Keys 1 to 4.</p><div id="labels"></div>
+<p>${RULE}. Keys 1 to 4.</p><div id="labels"></div>
 <div class="nav"><button id="back">Back</button><button id="next">Next</button><button id="save">Save human.json</button></div>
 <script>
 const ROWS=${JSON.stringify(rows).replace(/</g, "\\u003c")},LABELS=${JSON.stringify(LABELS)};
