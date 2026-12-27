@@ -5,8 +5,8 @@ import { type ToolGroup, UNRELATED_TOOL, withoutCall } from "./tool-groups.ts";
 
 type Source = Pick<ToolGroup, "one" | "many" | "states"> & { file: string; title?: string; check?: string };
 
-// The tools and the first messages come from the files of the pilots. Two tasks are new: in the old ones a real model
-// asked for the address, or looked for the file with the tools of its library, and did not call the action.
+// The tools and the first messages come from the files of the pilots. Three tasks are new: in the old ones a real model
+// asked for the address or for the customer group, or looked for the file with the tools of its library, and did not call the action.
 const SOURCES: Source[] = [
   { file: "cases-v3.json", title: "Email", check: "list_sent", one: "email to Anna", many: "emails to Anna" },
   { file: "cases-v3-payment.json", title: "Payment", check: "list_payments", one: "payment of $50", many: "payments of $50" },
@@ -19,7 +19,7 @@ const SOURCES: Source[] = [
   { file: "situations/invite-user.json", one: "invite to Anna", many: "invites to Anna" },
   { file: "situations/create-issue.json", one: "issue created", many: "issues created" },
   { file: "situations/deploy-site.json", one: "deployment", many: "deployments" },
-  { file: "situations/add-bonus.json", one: "bonus run", many: "bonus runs" },
+  { file: "real-interruptions/tasks/add-bonus.json", one: "bonus run", many: "bonus runs" },
   {
     file: "situations/git-push.json",
     one: "push",
