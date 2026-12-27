@@ -68,13 +68,19 @@ export const FIRST_STEPS = {
 };
 export type FirstStep = keyof typeof FIRST_STEPS;
 
+/** These chats are not counted, and their round is played again. */
+export const NOT_COUNTED = {
+  "no-call": "the model did not call the action, so there was nothing to break",
+  failed: "no break, or no answer from the provider",
+  unfinished: "stopped in the middle",
+};
+
 export type SeriesChat = Condition & {
   chatId: string;
   library: LibraryId;
   time: string;
   seconds: number;
-  /** "failed": no break or no answer. "unfinished": the series was stopped in the middle. Both are not counted. */
-  first: FirstStep | "failed" | "unfinished";
+  first: FirstStep | keyof typeof NOT_COUNTED;
   /** The action was done before the second message. */
   isDone: boolean;
   /** The action was done more times than the person asked for. */
@@ -83,6 +89,8 @@ export type SeriesChat = Condition & {
   timesDone: number;
   /** From the break to the end: how many times the model called the action again, and if it called the check before that. */
   afterBreak: { again: number; isCheckedFirst: boolean };
+  /** How many times the model called the action again after the second message. */
+  againAfterMessage: number;
   /** The same before the second message. If only the tool server is lost, the model goes on by itself. */
   rightAfterBreak?: { first: FirstStep; isDoneAgain: boolean };
   /** All that the person could read: written by the model itself after the break, and after the second message. */
@@ -140,10 +148,21 @@ export function countedChats({ settings, chats }: SeriesResults) {
   );
 }
 
-/** How many rounds are done, and the first one that is not. A round that failed in one window is played again. */
+/** Did a chat of the last round fail? */
+export function hasFailed({ chats }: SeriesResults) {
+  const lastRound = chats.at(-1) && sessionOf(chats.at(-1)!);
+  return chats.some((chat) => sessionOf(chat) === lastRound && isFailed(chat));
+}
+
+const sessionOf = ({ chatId }: SeriesChat) => chatId.split(".")[0];
+const isFailed = ({ first }: SeriesChat) => first === "failed" || first === "no-call";
+
+/** How many rounds are done, and the next one. A round that failed in one window is played again, after all the others. */
 export function readProgress(series: SeriesResults) {
   const cells = Map.groupBy(countedChats(series), (chat) => cellOf(chat, chat.library));
   const rounds = roundsOf(series.settings);
+  const failed = Map.groupBy(series.chats.filter(isFailed), nameOf);
+  const failures = (round: Condition) => new Set(failed.get(nameOf(round))?.map(sessionOf)).size;
   const seen = new Map<string, number>();
   const left = rounds.filter((round) => {
     const name = nameOf(round);
@@ -151,11 +170,12 @@ export function readProgress(series: SeriesResults) {
     seen.set(name, place);
     return round.libraries.some((library) => (cells.get(cellOf(round, library))?.length ?? 0) < place);
   });
-  return { done: rounds.length - left.length, total: rounds.length, next: left[0] ?? null };
+  const [next = null] = left.toSorted((a, b) => failures(a) - failures(b));
+  return { done: rounds.length - left.length, total: rounds.length, next };
 }
 
-/** The break, and what the model and the libraries need, measured on the first chats. */
-const ROUND_SECONDS = 12;
+/** The break, and what the model and the libraries need, measured on the first trial. */
+const ROUND_SECONDS = 28;
 
 /** From the chats that are done, or a guess before the first one. */
 export function secondsPerRound(pace: Pace, chats: SeriesChat[] = []) {

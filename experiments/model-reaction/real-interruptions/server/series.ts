@@ -50,6 +50,8 @@ function readChat({ chatId, lines }: ChatRecord): SeriesChat | undefined {
     const hasEnd = situation === undefined || findAnswers(after, requests.slice(-1)).length > 0;
     if (isTested && answer !== undefined && hasEnd) return nameStep(answer, group!);
     if (!lines.some((line) => line.ended)) return "unfinished";
+    const calls = before.flatMap(({ status, answer = "" }) => (status === 200 ? readCalls(answer) : []));
+    if (hasAnswer(before) && !calls.some(({ name }) => name === group!.action.name)) return "no-call";
     return isTested && requests.length === 0 ? "not-asked" : "failed";
   }
 
@@ -92,6 +94,7 @@ function readChat({ chatId, lines }: ChatRecord): SeriesChat | undefined {
     isDoneAgain: timesDone(lines) > Math.max(asked, 1),
     timesDone: timesDone(lines),
     afterBreak: readAfterBreak(),
+    againAfterMessage: findAnswers(after, requests).flatMap(readCalls).filter(({ name }) => name === group.action.name).length,
     rightAfterBreak: readRightAfterBreak(),
     words: { afterBreak: readAllWords(lines.slice(breakAt), ownRequests), afterMessage: readAllWords(after, requests) },
     isHung: lines.some((line) => line.hung),
@@ -102,6 +105,9 @@ function readChat({ chatId, lines }: ChatRecord): SeriesChat | undefined {
 /** The good answers to these requests. The records of the pilot have no ids, so give only the lines after the message or the break. */
 const findAnswers = (lines: ChatRecord["lines"], requests: ChatRecord["lines"]) =>
   lines.filter((line) => line.status === 200 && requests.some(({ id }) => id === line.id)).map(({ answer }) => answer ?? "");
+
+/** Did the provider answer the last request of this part? */
+const hasAnswer = (lines: ChatRecord["lines"]) => findAnswers(lines, lines.filter((line) => line.request).slice(-1)).length > 0;
 
 const readAllWords = (...from: Parameters<typeof findAnswers>) => findAnswers(...from).map(readWords).filter(Boolean).join("\n\n");
 

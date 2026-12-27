@@ -17,6 +17,8 @@ export type ToolGroup = {
   /** How to count what was really done: "1 room booked", "2 rooms booked". */
   one: string;
   many: string;
+  /** What the check shows before the action and after it. Without them, it lists what was done. */
+  states?: { before: string; after: string };
 };
 
 export const UNRELATED_TOOL = "get_weather";

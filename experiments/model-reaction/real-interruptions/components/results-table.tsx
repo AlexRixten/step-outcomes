@@ -1,6 +1,6 @@
 import { LIBRARIES, type LibraryId } from "@/lib/libraries";
 import { BREAKS } from "@/lib/run-options";
-import { countedChats, type SeriesChat, type SeriesResults } from "@/lib/series";
+import { countedChats, NOT_COUNTED, type SeriesChat, type SeriesResults } from "@/lib/series";
 import { breakOf, describeSituation } from "@/lib/situations";
 import type { ToolGroup } from "@/lib/tool-groups";
 
@@ -12,14 +12,14 @@ export function ResultsTable({ series, groups }: { series: SeriesResults; groups
   const { settings } = series;
   const situations = new Map("situations" in settings ? settings.situations.map((situation) => [situation.id, situation]) : []);
   const situationOf = (chat: SeriesChat) => situations.get(chat.situation ?? 0);
+  const taskOf = (chat: SeriesChat) => groups.find(({ action }) => action.name === chat.action)!.title;
   /** The tasks take turns in a situation. In a run with own settings each one has a row. */
   const rowOf = (chat: SeriesChat) => {
     const situation = situationOf(chat);
-    return situation ? describeSituation(situation) : `${groups.find(({ action }) => action.name === chat.action)?.title}, “${chat.message}”`;
+    return situation ? describeSituation(situation) : `${taskOf(chat)}, “${chat.message}”`;
   };
+  const byPlace = Map.groupBy(series.chats, (chat) => [taskOf(chat), nameOf(chat.library), chat.model].join(", "));
   const models = [...new Set(counted.map(({ model }) => model))].sort();
-  const count = (first: SeriesChat["first"]) => series.chats.filter((chat) => chat.first === first).length;
-  const [failed, unfinished] = [count("failed"), count("unfinished")];
 
   const inOrder = counted.toSorted((a, b) => (a.situation ?? 0) - (b.situation ?? 0));
   const byBreak = Map.groupBy(inOrder, (chat) => (situationOf(chat) ? breakOf(situationOf(chat)!) : BREAKS[chat.how]));
@@ -54,11 +54,22 @@ export function ResultsTable({ series, groups }: { series: SeriesResults; groups
         </table>
       ))}
       {counted.length === 0 && <p>No finished chats yet.</p>}
-      {failed + unfinished > 0 && (
-        <p className="text-ink-soft">
-          Not counted: {failed} with no break or no answer from the model, {unfinished} stopped in the middle.
-        </p>
-      )}
+      {Object.entries(NOT_COUNTED).map(([first, reason]) => {
+        const places = [...byPlace].map(([place, chats]) => ({ place, of: chats.length, count: chats.filter((chat) => chat.first === first).length }));
+        const found = places.filter(({ count }) => count > 0);
+        return (
+          found.length > 0 && (
+            <div key={first} className="text-ink-soft">
+              <p>{`Not counted: ${reason}`}</p>
+              <ul className="ml-5 list-disc">
+                {found.map(({ place, count, of }) => (
+                  <li key={place}>{`${place}: ${count} of ${of} chats`}</li>
+                ))}
+              </ul>
+            </div>
+          )
+        );
+      })}
     </div>
   );
 }

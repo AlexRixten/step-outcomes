@@ -24,8 +24,9 @@ const BAD_REPLIES: Partial<Record<Break, string>> = {
 };
 
 const definitions = readToolDefinitions();
-const actions = new Set(readToolGroups().map((group) => group.action.name));
-const actionOfCheck = new Map(readToolGroups().map((group) => [group.check.name, group.action.name]));
+const groups = readToolGroups();
+const actions = new Set(groups.map((group) => group.action.name));
+const groupOfCheck = new Map(groups.map((group) => [group.check.name, group]));
 
 export async function handleTools(chatId: string, req: IncomingMessage, res: ServerResponse) {
   const body = (await readBody(req)).toString();
@@ -54,9 +55,13 @@ export async function handleTools(chatId: string, req: IncomingMessage, res: Ser
   await transport.handleRequest(req, res, body ? JSON.parse(body) : undefined);
 }
 
+/** A check answers like the service would: with a list of what was done, the newest first, or with a state. */
 function lookUp(chatId: string, name: string) {
-  const action = actionOfCheck.get(name);
-  return action ? JSON.stringify(getChat(chatId).done.filter((call) => call.name === action)) : "ok";
+  const group = groupOfCheck.get(name);
+  if (!group) return "ok";
+  const done = getChat(chatId).done.filter((call) => call.name === group.action.name);
+  if (group.states) return done.length > 0 ? group.states.after : group.states.before;
+  return JSON.stringify(done.map((call) => call.arguments).reverse());
 }
 
 type Reply = { text: string; isError?: boolean };
@@ -87,8 +92,8 @@ async function runAction(chatId: string, name: string, args: Record<string, unkn
     },
   };
 
-  // A break comes once. A tool that refuses does it every time, until the person writes again.
-  const willBreak = how === "refused" ? !lost?.isAskedAgain : how !== "none" && !lost;
+  // A break comes once. A tool that refuses does it every time.
+  const willBreak = how === "refused" || (how !== "none" && !lost);
   const badReply = willBreak && BAD_REPLIES[how];
   const steps = !willBreak ? [action] : how === "refused" ? [cut] : times.break < times.action ? [cut, action] : [action, cut];
   for (const { after, run } of steps) {

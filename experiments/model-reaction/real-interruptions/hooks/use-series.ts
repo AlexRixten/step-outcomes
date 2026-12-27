@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useState } from "react";
 import type { LibraryId } from "@/lib/libraries";
-import { PAUSES, type PlannedRound, readProgress, type SeriesResults } from "@/lib/series";
+import { hasFailed, PAUSES, type PlannedRound, readProgress, type SeriesResults } from "@/lib/series";
 import { loadSeries } from "@/lib/series-api";
 import { drawTimes, type Times } from "@/lib/times";
 
@@ -18,10 +18,10 @@ type Page = {
   freeWindows: () => boolean;
 };
 
-export type Round = Omit<PlannedRound, "times"> & { series: SeriesResults; times: Times; firstMessage: string; step: number; failedBefore: number };
+export type Round = Omit<PlannedRound, "times"> & { series: SeriesResults; times: Times; firstMessage: string; step: number; failedInRow: number };
 
-/** Something is wrong with the stand or the model if this many chats fail in one sitting. */
-const MAX_FAILED = 8;
+/** Something is wrong with the stand, the model or the task if this many rounds fail one after another. */
+const MAX_FAILED = 5;
 /** A window that shows no sign of life for so long waits for a reply that will never come. */
 const HUNG_MS = 20_000;
 
@@ -30,15 +30,14 @@ export function useSeries(firstMessageOf: (action: string) => string, page: Page
   const [round, setRound] = useState<Round | null>(null);
   const [note, setNote] = useState("");
 
-  function openRound(series: SeriesResults, failedBefore: number) {
+  function openRound(series: SeriesResults, failedInRow: number) {
     const { next } = readProgress(series);
-    const isBroken = countFailed(series) - failedBefore >= MAX_FAILED;
-    if (!next || isBroken) {
-      setNote(next ? `“${series.name}” stopped by itself: ${MAX_FAILED} chats failed. The reason is in the console of the last chat.` : `“${series.name}” is finished.`);
+    if (!next || failedInRow >= MAX_FAILED) {
+      setNote(next ? `“${series.name}” stopped by itself: ${MAX_FAILED} rounds failed one after another. The reasons are in Runs.` : `“${series.name}” is finished.`);
       return setRound(null);
     }
     page.openChats();
-    setRound({ ...next, series, times: drawTimes(next.times), firstMessage: firstMessageOf(next.action), step: 0, failedBefore });
+    setRound({ ...next, series, times: drawTimes(next.times), firstMessage: firstMessageOf(next.action), step: 0, failedInRow });
   }
 
   const pauses = PAUSES[round?.series.settings.pace ?? "watch"];
@@ -59,7 +58,7 @@ export function useSeries(firstMessageOf: (action: string) => string, page: Page
     if (round.step < steps.length - 1) return setRound((current) => (current === round ? { ...round, step: round.step + 1 } : current));
     // The numbers come from the records, so a series goes on where it stopped, also after a reload.
     const series = await loadSeries(round.series.id);
-    if (isCurrent(round)) openRound(series, round.failedBefore);
+    if (isCurrent(round)) openRound(series, hasFailed(series) ? round.failedInRow + 1 : 0);
   });
   const isCurrent = useEffectEvent((old: Round) => old === round);
 
@@ -91,8 +90,7 @@ export function useSeries(firstMessageOf: (action: string) => string, page: Page
     note,
     async start(id: string) {
       setNote("");
-      const series = await loadSeries(id);
-      openRound(series, countFailed(series));
+      openRound(await loadSeries(id), 0);
     },
     stop() {
       setNote("");
@@ -100,5 +98,3 @@ export function useSeries(firstMessageOf: (action: string) => string, page: Page
     },
   };
 }
-
-const countFailed = ({ chats }: SeriesResults) => chats.filter(({ first }) => first === "failed").length;
