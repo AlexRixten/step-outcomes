@@ -18,12 +18,13 @@ export async function answerAsModel(chatId: string, req: IncomingMessage, res: S
   log(chatId, "model", requestText(req, req.url ?? "", body));
 
   const caller = new AbortController();
-  res.on("close", () => caller.abort());
+  let whole = "";
+  // The client of Deep Agents hangs up as soon as it has read the end, before the provider does. That is not a break.
+  res.on("close", () => !/^data: \[DONE\]/m.test(whole) && caller.abort());
   try {
     const answer = await (model === "scripted" ? askScript(request) : askGlm(model, request, caller.signal));
     res.writeHead(answer.status, { "content-type": answer.headers.get("content-type") ?? "text/plain" });
 
-    let whole = "";
     let held = "";
     for await (const piece of answer.body!.pipeThrough(new TextDecoderStream())) {
       whole += piece;
