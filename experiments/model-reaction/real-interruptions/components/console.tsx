@@ -12,13 +12,10 @@ export function Console({ log, busy, tab, onTabChange }: Props) {
   const lines = tab === "all" ? log : log.filter((line) => line.level === tab);
   const ref = useScrollToEnd<HTMLDivElement>();
 
-  // A new tab opens at its end. The model tab opens at the text that replaced the lost result.
+  // A new tab opens at its end.
   useLayoutEffect(() => {
     const box = ref.current;
-    if (!box) return;
-    box.scrollTop = box.scrollHeight;
-    const lost = tab === "model" && box.querySelector("[data-lost]");
-    if (lost) box.scrollTop += lost.getBoundingClientRect().top - box.getBoundingClientRect().top - 60;
+    if (box) box.scrollTop = box.scrollHeight;
   }, [ref, tab]);
 
   return (
@@ -40,7 +37,7 @@ export function Console({ log, busy, tab, onTabChange }: Props) {
       <div ref={ref} tabIndex={0} className="overflow-y-auto px-3 py-2.5 max-md:max-h-[45dvh]">
         {log.length === 0 && <p className="text-ink-soft">Send a message to see every step here.</p>}
         {lines.map((line) => (
-          <LogEntry key={line.id} line={line} isOpen={tab === "model"} />
+          <LogEntry key={line.id} line={line} />
         ))}
       </div>
     </>

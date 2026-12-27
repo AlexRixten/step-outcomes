@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import type { LibraryId } from "@/lib/libraries";
 import type { Series, SeriesResults } from "@/lib/series";
 import { createSeries, listSeries, loadSeries } from "@/lib/series-api";
 import type { ToolGroup } from "@/lib/tool-groups";
@@ -12,13 +11,12 @@ const hidePanel = () => document.getElementById(PANEL_ID)!.hidePopover();
 
 type Props = {
   groups: ToolGroup[];
-  connected: LibraryId[];
   /** The series that the page plays now. */
   current?: SeriesResults;
   onStart: (id: string) => void;
 };
 
-export function SeriesPanel({ groups, connected, current, onStart }: Props) {
+export function SeriesPanel({ groups, current, onStart }: Props) {
   const [list, setList] = useState<Awaited<ReturnType<typeof listSeries>>>([]);
   const start = (id: string) => {
     hidePanel();
@@ -43,7 +41,7 @@ export function SeriesPanel({ groups, connected, current, onStart }: Props) {
             Close
           </Button>
         </div>
-        <SeriesForm groups={groups} connected={connected} isRunning={!!current} onStart={(series) => createSeries(series).then(({ id }) => start(id))} />
+        <SeriesForm groups={groups} isRunning={!!current} onStart={(series) => createSeries(series).then(({ id }) => start(id))} />
         {list.length > 0 && <h2 className="mt-6 mb-1 text-[15px] font-bold">Runs so far</h2>}
         {list.map((series) => (
           <SeriesEntry key={series.id} {...series} groups={groups} current={current} onContinue={() => start(series.id)} />

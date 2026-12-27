@@ -1,13 +1,3 @@
-import type { ChatItem } from "@/lib/chat";
-
-export function ChatMessages({ items }: { items: ChatItem[] }) {
-  if (items.length === 0) return <p className="text-ink-soft">No messages yet.</p>;
-
-  return items.map((item, index) =>
-    item.type === "call" ? <CallCard key={index} name={item.name} status={item.status} /> : <Bubble key={index} author={item.type} text={item.text} />,
-  );
-}
-
 const BUBBLE = { user: "ml-auto border-transparent bg-tint", assistant: "border-line" };
 
 export function Bubble({ author, text }: { author: keyof typeof BUBBLE; text: string }) {

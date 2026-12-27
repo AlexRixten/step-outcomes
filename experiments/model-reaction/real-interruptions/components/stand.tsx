@@ -6,21 +6,18 @@ import { useSaved, useSavedChoice } from "@/hooks/use-saved-choice";
 import { useSeries } from "@/hooks/use-series";
 import { markChat, saveSettings, useStandChats } from "@/hooks/use-stand-chats";
 import type { LogLine } from "@/lib/chat";
-import { LIBRARIES, type LibraryId } from "@/lib/libraries";
+import { LIBRARIES, LIBRARY_IDS, type LibraryId } from "@/lib/libraries";
 import { firstMessages, isRequest, phrasesFor } from "@/lib/phrases";
 import { type Break, BREAKS, type Model, MODELS } from "@/lib/run-options";
 import { toolsOf } from "@/lib/series";
 import { STAND_URL } from "@/lib/stand";
 import { drawTimes, type TimeSettings } from "@/lib/times";
 import { allToolNames, type ToolGroup, toolNames } from "@/lib/tool-groups";
-import { useSampleChats } from "@/sample/use-sample-chats";
 import { Button } from "./button";
-import { ChatMessages } from "./chat-messages";
 import type { ChatHandle, ChatProps, ChatState } from "./chats/chat-handle";
 import { type Tab, TABS } from "./console";
 import { LabeledSelect } from "./labeled-select";
 import { LibraryPicker, type View } from "./library-picker";
-import { LibraryWindow } from "./library-window";
 import { MessageForm } from "./message-form";
 import { RealWindow } from "./real-window";
 import { SeriesBar } from "./series-bar";
@@ -28,20 +25,17 @@ import { SeriesPanel } from "./series-panel";
 import { TimeFields } from "./time-fields";
 import { ToolsPanel } from "./tools-panel";
 
-const LIBRARY_IDS = LIBRARIES.map(({ id }) => id);
-
 const LAYOUT: Record<View, string> = {
   one: "grid-rows-[minmax(0,1fr)]",
   many: "auto-cols-[minmax(370px,1fr)] grid-flow-col grid-rows-[auto_auto_minmax(90px,2fr)_auto_minmax(110px,3fr)] gap-x-3",
 };
 
-/** Libraries that are connected for real. The others still play a made-up sample. */
-const REAL_CHATS: Partial<Record<LibraryId, ComponentType<ChatProps>>> = {
+const CHATS: Record<LibraryId, ComponentType<ChatProps>> = {
   copilotkit: dynamic(() => import("./chats/copilotkit-chat"), { ssr: false }),
   "assistant-ui-before": dynamic(() => import("./chats/assistant-ui-before-chat"), { ssr: false }),
   "assistant-ui-after": dynamic(() => import("./chats/assistant-ui-after-chat"), { ssr: false }),
+  "deep-agents": dynamic(() => import("./chats/deep-agents-chat"), { ssr: false }),
 };
-const CONNECTED = LIBRARY_IDS.filter((id) => REAL_CHATS[id]);
 
 /** A connection that waits says only that it is still open. */
 const isKeepAlive = ({ text }: LogLine) => /^: ?keep-?alive/m.test(text);
@@ -57,7 +51,6 @@ export function Stand({ groups, mocks, hasMap }: { groups: ToolGroup[]; mocks: R
   const [tools, setTools] = useSavedChoice("tools", allToolNames(groups), ["send_email", "list_sent"]);
   const [text, setText] = useState(() => firstMessages(groups, tools)[0] ?? "");
   const inputRef = useRef<HTMLInputElement>(null);
-  const samples = useSampleChats(groups);
 
   const { session, startSession, chats: standChats, isLost } = useStandChats();
   const [states, setStates] = useState<Partial<Record<LibraryId, ChatState>>>({});
@@ -65,8 +58,8 @@ export function Stand({ groups, mocks, hasMap }: { groups: ToolGroup[]; mocks: R
   const [handles] = useState(() => new Map(LIBRARIES.map(({ id }) => [id, createRef<ChatHandle>()])));
 
   const chatIdOf = (id: LibraryId) => `${session}.${id}`;
-  const isBusy = (id: LibraryId) => states[id] === "running" || !!samples.chats[id].busy;
-  const isConnected = (id: LibraryId) => !REAL_CHATS[id] || (!!states[id] && states[id] !== "connecting");
+  const isBusy = (id: LibraryId) => states[id] === "running";
+  const isConnected = (id: LibraryId) => !!states[id] && states[id] !== "connecting";
 
   const connectedChats = Object.values(standChats);
   const series = useSeries((action) => firstMessages(groups, [action])[0], {
@@ -112,22 +105,18 @@ export function Stand({ groups, mocks, hasMap }: { groups: ToolGroup[]; mocks: R
       : { how, model, times: drawTimes(times), tools };
     const group = groups.find((group) => group.request === text) ?? groups.find((group) => chosen.tools.includes(group.action.name));
     const settings = { ...chosen, text, system: group?.system ?? "", isRequest: isRequest(groups, text) };
-    const real = shown.filter((id) => REAL_CHATS[id]);
     setText("");
-    samples.send(shown.filter((id) => !REAL_CHATS[id]), text, chosen.how, chosen.tools);
     // All windows start together, when the stand knows the settings of every chat.
-    await Promise.all(real.map((id) => saveSettings(chatIdOf(id), settings)));
-    for (const id of real) handles.get(id)?.current?.send(text);
+    await Promise.all(shown.map((id) => saveSettings(chatIdOf(id), settings)));
+    for (const id of shown) handles.get(id)?.current?.send(text);
   }
 
   function stop() {
     for (const id of busy) handles.get(id)?.current?.stop();
-    samples.stop(busy.filter((id) => !REAL_CHATS[id]));
   }
 
   function startOver() {
     startSession();
-    samples.startOver();
     setText(firstMessages(groups, tools)[0] ?? "");
   }
 
@@ -136,7 +125,7 @@ export function Stand({ groups, mocks, hasMap }: { groups: ToolGroup[]; mocks: R
       <header className="grid gap-2.5 border-b border-line bg-card px-4 py-3">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <h1 className="text-[17px] font-bold">Interrupted calls</h1>
-          <p className="text-ink-soft">CopilotKit and assistant-ui are connected for real. Deep Agents and LangGraph still play a made-up sample.</p>
+          <p className="text-ink-soft">Real libraries, real breaks: what the person sees, and what the model reads.</p>
           {isLost && (
             <p role="alert" className="text-bad">
               No connection to the stand at {STAND_URL}. It starts together with the page: pnpm dev.
@@ -144,7 +133,7 @@ export function Stand({ groups, mocks, hasMap }: { groups: ToolGroup[]; mocks: R
           )}
           <div className="flex gap-2 md:ml-auto">
             {round && <Button onClick={series.stop}>Stop the run</Button>}
-            <SeriesPanel groups={groups} connected={CONNECTED} current={round?.series} onStart={series.start} />
+            <SeriesPanel groups={groups} current={round?.series} onStart={series.start} />
             {/* In a tab of its own: leaving this page would end the chats */}
             {hasMap && <Button onClick={() => window.open("/map", "map")}>Map</Button>}
             <Button disabled={!!round} onClick={startOver}>
@@ -169,33 +158,26 @@ export function Stand({ groups, mocks, hasMap }: { groups: ToolGroup[]; mocks: R
       </header>
 
       <main className={`grid overflow-x-auto px-4 py-3 max-md:block ${LAYOUT[view]}`}>
-        {LIBRARIES.map(({ id, name, about }) => {
-          const window = { name, about, view, isHidden: !shown.includes(id), tab, onTabChange: setTab };
-          const Chat = REAL_CHATS[id];
-          if (!Chat) {
-            const { chat, log, busy } = samples.chats[id];
-            return (
-              <LibraryWindow key={id} {...window} about={`Made-up sample. ${about}`} facts={chat.facts} log={log} busy={busy}>
-                <ChatMessages items={chat.items} />
-              </LibraryWindow>
-            );
-          }
-          return (
-            <RealWindow
-              key={chatIdOf(id)}
-              {...window}
-              Chat={Chat}
-              chatId={chatIdOf(id)}
-              handleRef={handles.get(id)!}
-              isRunning={states[id] === "running"}
-              id={id}
-              onStateChange={saveState}
-              stand={standChats[id]}
-              groups={groups}
-              mocks={mocks}
-            />
-          );
-        })}
+        {LIBRARIES.map(({ id, name, about }) => (
+          <RealWindow
+            key={chatIdOf(id)}
+            name={name}
+            about={about}
+            view={view}
+            isHidden={!shown.includes(id)}
+            tab={tab}
+            onTabChange={setTab}
+            Chat={CHATS[id]}
+            chatId={chatIdOf(id)}
+            handleRef={handles.get(id)!}
+            isRunning={isBusy(id)}
+            id={id}
+            onStateChange={saveState}
+            stand={standChats[id]}
+            groups={groups}
+            mocks={mocks}
+          />
+        ))}
       </main>
 
       <MessageForm

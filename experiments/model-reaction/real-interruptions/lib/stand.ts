@@ -50,3 +50,9 @@ export type StandChat = {
 };
 
 export const chatUrl = (chatId: string, path = "") => `${STAND_URL}/chats/${chatId}${path}`;
+
+/** The stand counts from the moment when it gets the call, so the library waits a little longer. */
+const TRAVEL_MS = 200;
+
+/** How long the library waits for a tool, when the break is a timeout of its own. */
+export const libraryTimeoutMs = ({ how, times }: StandChat) => (how === "timeout-library" ? times.break * 1000 + TRAVEL_MS : undefined);

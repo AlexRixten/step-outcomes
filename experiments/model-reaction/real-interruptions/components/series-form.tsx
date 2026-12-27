@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { areAmong, useSaved } from "@/hooks/use-saved-choice";
 import { drawSettings } from "@/lib/draw-settings";
-import { LIBRARIES, type LibraryId } from "@/lib/libraries";
+import { LIBRARIES, LIBRARY_IDS, type LibraryId } from "@/lib/libraries";
 import { secondMessagesFor } from "@/lib/phrases";
 import { BREAKS, LATER_MODELS, MODELS } from "@/lib/run-options";
 import { conditionsOf, describeDuration, EXTRAS, PACES, type Series, secondsPerRound, type SeriesSettings } from "@/lib/series";
@@ -26,15 +26,14 @@ const INITIAL: SeriesSettings = {
 
 type Props = {
   groups: ToolGroup[];
-  connected: LibraryId[];
   isRunning: boolean;
   onStart: (series: Omit<Series, "id">) => void;
 };
 
-export function SeriesForm({ groups, connected, isRunning, onStart }: Props) {
+export function SeriesForm({ groups, isRunning, onStart }: Props) {
   const actions = Object.fromEntries(groups.map(({ title, action }) => [action.name, title]));
   const [name, setName] = useState("");
-  const [settings, setSettings] = useSaved("series", INITIAL, (saved) => areAmong(saved.actions, Object.keys(actions)) && areAmong(saved.libraries, connected));
+  const [settings, setSettings] = useSaved("series", INITIAL, (saved) => areAmong(saved.actions, Object.keys(actions)) && areAmong(saved.libraries, LIBRARY_IDS));
   const change = (part: Partial<SeriesSettings>) => setSettings({ ...settings, ...part });
 
   const { rounds, libraries, messages } = settings;
@@ -59,10 +58,9 @@ export function SeriesForm({ groups, connected, isRunning, onStart }: Props) {
       <Choices title="Models" options={MODELS} selected={settings.models} onChange={(models) => change({ models })} later={LATER_MODELS} />
       <Choices
         title="Libraries, side by side"
-        options={Object.fromEntries(connected.map((id) => [id, nameOf(id)])) as Record<LibraryId, string>}
+        options={Object.fromEntries(LIBRARIES.map(({ id, name }) => [id, name])) as Record<LibraryId, string>}
         selected={libraries}
         onChange={(libraries) => change({ libraries })}
-        later={LIBRARIES.filter(({ id }) => !connected.includes(id)).map(({ name }) => name)}
       />
       <div>
         <TimeFields value={settings.times} onChange={(times) => change({ times })} />
@@ -80,7 +78,7 @@ export function SeriesForm({ groups, connected, isRunning, onStart }: Props) {
           value={name}
           onChange={(event) => setName(event.target.value)}
         />
-        <Button onClick={() => setSettings(drawSettings(Object.keys(actions), connected))}>Random settings</Button>
+        <Button onClick={() => setSettings(drawSettings(Object.keys(actions), LIBRARY_IDS))}>Random settings</Button>
         <Button
           disabled={chatCount === 0 || isRunning}
           className="font-semibold"
@@ -117,5 +115,3 @@ function OwnMessage({ onAdd }: { onAdd: (message: string) => void }) {
     </form>
   );
 }
-
-const nameOf = (id: LibraryId) => LIBRARIES.find((library) => library.id === id)!.name;
