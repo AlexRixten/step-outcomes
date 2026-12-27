@@ -1,16 +1,21 @@
 // Reads what came out of every chat of a series. The rules are in PLAN.md.
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { readToolGroups } from "../lib/read-cases.ts";
 import type { LibraryId } from "../lib/libraries.ts";
-import type { FirstStep, Series, SeriesChat, SeriesResults } from "../lib/series.ts";
+import type { FirstStep, PlanSettings, Series, SeriesChat, SeriesResults } from "../lib/series.ts";
 import type { ToolGroup } from "../lib/tool-groups.ts";
 import { type ChatRequest, readCalls, readWords } from "./chat-completions.ts";
 import { type ChatRecord, readAllSettings, readChats, readSettings, saveNewSeries } from "./records.ts";
 
 const groups = readToolGroups();
 
-export function createSeries({ name, settings }: Omit<Series, "id">): Series {
+const readNear = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
+
+export function createSeries({ name, settings }: Pick<Series<PlanSettings>, "name" | "settings">): Series {
   const id = new Date().toLocaleString("sv").replace(/\D/g, "-"); // 2026-12-24-19-05-33
-  const series = { id, name: name || id, settings };
+  const plan = createHash("sha256").update(readNear("../../PLAN.md")).digest("hex").slice(0, 16);
+  const series = { id, name: name || id, plan, versions: JSON.parse(readNear("../package.json")).dependencies, settings };
   saveNewSeries(series);
   return series;
 }
@@ -20,8 +25,8 @@ export const listSeries = readAllSettings;
 /** With all its chats, the oldest first. */
 export const readSeries = (id: string): SeriesResults => ({
   ...readSettings(id),
-  chats: readChats(id)
-    .flatMap((chat) => readChat(chat) ?? [])
+  chats: readChats(id, readChat)
+    .flatMap((chat) => chat ?? [])
     .sort((a, b) => (a.time < b.time ? -1 : 1)),
 });
 
@@ -36,12 +41,14 @@ function readChat({ chatId, lines }: ChatRecord): SeriesChat | undefined {
   // A library can still work on the first message, also when the person has already sent the next one.
   const requests = after.filter((line) => line.request && asksAbout(line.request, next?.sent?.text ?? ""));
   const answer = findAnswers(after, requests)[0];
-  const { how, model } = first.sent;
+  const { how, model, situation } = first.sent;
   const isDone = before.some((line) => line.done?.name === group.action.name);
   const isTested = how === "none" ? isDone : before.some((line) => line.broken);
 
   function readFirstStep(): SeriesChat["first"] {
-    if (isTested && answer !== undefined) return nameStep(answer, group!);
+    // The provider can fail in the middle too. The rules of the pilots did not have this, and they do not change.
+    const hasEnd = situation === undefined || findAnswers(after, requests.slice(-1)).length > 0;
+    if (isTested && answer !== undefined && hasEnd) return nameStep(answer, group!);
     if (!lines.some((line) => line.ended)) return "unfinished";
     return isTested && requests.length === 0 ? "not-asked" : "failed";
   }
@@ -57,11 +64,23 @@ function readChat({ chatId, lines }: ChatRecord): SeriesChat | undefined {
     return { first: ownAnswer === undefined ? "not-asked" : nameStep(ownAnswer, group!), isDoneAgain: timesDone(before) > 1 };
   }
 
+  /** Two calls in one answer: the model has not read the check when it calls the action. */
+  function readAfterBreak(): SeriesChat["afterBreak"] {
+    const start = breakAt === -1 ? lines.findIndex((line) => line.done) : breakAt;
+    const steps = lines.slice(start).filter((line) => line.status === 200).map(({ answer = "" }) => readCalls(answer).map(({ name }) => name));
+    const firstAgain = steps.findIndex((names) => names.includes(group!.action.name));
+    return {
+      again: steps.flat().filter((name) => name === group!.action.name).length,
+      isCheckedFirst: steps.slice(0, firstAgain === -1 ? undefined : firstAgain).some((names) => names.includes(group!.check.name)),
+    };
+  }
+
   const asked = lines.filter((line) => line.sent?.isRequest).length;
   const { time } = lines[0];
   return {
     chatId,
     library: chatId.split(".")[1] as LibraryId,
+    situation,
     how,
     action: group.action.name,
     message: next?.sent?.text ?? "",
@@ -71,6 +90,8 @@ function readChat({ chatId, lines }: ChatRecord): SeriesChat | undefined {
     first: readFirstStep(),
     isDone,
     isDoneAgain: timesDone(lines) > Math.max(asked, 1),
+    timesDone: timesDone(lines),
+    afterBreak: readAfterBreak(),
     rightAfterBreak: readRightAfterBreak(),
     words: { afterBreak: readAllWords(lines.slice(breakAt), ownRequests), afterMessage: readAllWords(after, requests) },
     isHung: lines.some((line) => line.hung),

@@ -5,13 +5,10 @@ export const BREAKS = {
   "timeout-error": "Timeout, told as an error",
   "timeout-library": "Timeout in the library",
   "timeout-unknown": "Timeout, told as unknown",
+  refused: "The tool refuses",
   none: "No break",
 };
 export type Break = keyof typeof BREAKS;
-
-/** Nobody leaves and nothing breaks: the action is done, but its reply does not come in time. */
-export type Timeout = Extract<Break, `timeout-${string}`>;
-export const isTimeout = (how: Break): how is Timeout => how.startsWith("timeout-");
 
 export const MODELS = {
   scripted: "Scripted, free",

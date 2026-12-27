@@ -1,7 +1,7 @@
 // One file per chat in runs/, with everything that is needed to score it later: what the person sent,
 // every request to the model and its answer, every action that was done, and the break.
 // The chats of a series are in a folder of their own, next to its settings.
-import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import type { ToolCall } from "../lib/chat.ts";
 import type { Break } from "../lib/run-options.ts";
 import type { Series } from "../lib/series.ts";
@@ -48,11 +48,17 @@ export const readAllSettings = () =>
     .map(({ name }) => ({ ...readSettings(name), chatCount: chatFiles(name).length }))
     .sort((a, b) => (a.id < b.id ? 1 : -1));
 
-export const readChats = (seriesId: string): ChatRecord[] =>
-  chatFiles(seriesId).map((file) => ({
-    chatId: file.slice(0, -".jsonl".length),
-    lines: readFileSync(new URL(`${seriesId}/${file}`, RECORDS), "utf8")
-      .split("\n")
-      .filter(Boolean)
-      .map((line) => JSON.parse(line)),
-  }));
+const known = new Map<string, { size: number; result: unknown }>();
+
+/** A run has thousands of files and is read after every round, so only the files that have grown are read again. */
+export const readChats = <T>(seriesId: string, read: (chat: ChatRecord) => T): T[] =>
+  chatFiles(seriesId).map((file) => {
+    const url = new URL(`${seriesId}/${file}`, RECORDS);
+    const { size } = statSync(url);
+    const last = known.get(url.href);
+    if (last?.size === size) return last.result as T;
+    const lines = readFileSync(url, "utf8").split("\n").filter(Boolean).map((line) => JSON.parse(line));
+    const result = read({ chatId: file.slice(0, -".jsonl".length), lines });
+    known.set(url.href, { size, result });
+    return result;
+  });

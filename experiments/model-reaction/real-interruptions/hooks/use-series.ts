@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useState } from "react";
 import type { LibraryId } from "@/lib/libraries";
-import { type Condition, PAUSES, readProgress, type SeriesResults } from "@/lib/series";
+import { PAUSES, type PlannedRound, readProgress, type SeriesResults } from "@/lib/series";
 import { loadSeries } from "@/lib/series-api";
 import { drawTimes, type Times } from "@/lib/times";
 
@@ -18,7 +18,7 @@ type Page = {
   freeWindows: () => boolean;
 };
 
-export type Round = Condition & { series: SeriesResults; times: Times; firstMessage: string; step: number; failedBefore: number };
+export type Round = Omit<PlannedRound, "times"> & { series: SeriesResults; times: Times; firstMessage: string; step: number; failedBefore: number };
 
 /** Something is wrong with the stand or the model if this many chats fail in one sitting. */
 const MAX_FAILED = 8;
@@ -38,7 +38,7 @@ export function useSeries(firstMessageOf: (action: string) => string, page: Page
       return setRound(null);
     }
     page.openChats();
-    setRound({ ...next, series, times: drawTimes(series.settings.times), firstMessage: firstMessageOf(next.action), step: 0, failedBefore });
+    setRound({ ...next, series, times: drawTimes(next.times), firstMessage: firstMessageOf(next.action), step: 0, failedBefore });
   }
 
   const pauses = PAUSES[round?.series.settings.pace ?? "watch"];
@@ -51,7 +51,7 @@ export function useSeries(firstMessageOf: (action: string) => string, page: Page
     { pause: pauses.finish, run: page.endChats },
   ];
   const pause = steps?.[round!.step]?.pause;
-  const isIdle = !!round && page.isIdle(round.series.settings.libraries);
+  const isIdle = !!round && page.isIdle(round.libraries);
 
   const runStep = useEffectEvent(async () => {
     if (!round || !steps) return;

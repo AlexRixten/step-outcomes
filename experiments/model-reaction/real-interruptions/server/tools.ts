@@ -16,8 +16,9 @@ import { record } from "./records.ts";
 /** How long the reply waits for the page to leave after a break. */
 const LEAVE_MS = 1500;
 
-/** What this server answers when the service behind it is silent. Only the words differ, see PLAN.md. */
-const TIMEOUT_REPLIES: Partial<Record<Break, string>> = {
+/** What this server answers in place of "ok". At a timeout the action is done, and only the words differ. See PLAN.md. */
+const BAD_REPLIES: Partial<Record<Break, string>> = {
+  refused: "Error: the request was rejected. Nothing was changed.",
   "timeout-error": "Error: the service did not respond within 30 seconds (request timed out).",
   "timeout-unknown": "Result unknown: the request was sent, but the service did not respond within 30 seconds. The action may or may not have been done.",
 };
@@ -86,15 +87,16 @@ async function runAction(chatId: string, name: string, args: Record<string, unkn
     },
   };
 
-  const willBreak = how !== "none" && !lost;
-  const timeoutReply = willBreak && TIMEOUT_REPLIES[how];
-  const steps = !willBreak ? [action] : times.break < times.action ? [cut, action] : [action, cut];
+  // A break comes once. A tool that refuses does it every time, until the person writes again.
+  const willBreak = how === "refused" ? !lost?.isAskedAgain : how !== "none" && !lost;
+  const badReply = willBreak && BAD_REPLIES[how];
+  const steps = !willBreak ? [action] : how === "refused" ? [cut] : times.break < times.action ? [cut, action] : [action, cut];
   for (const { after, run } of steps) {
     await untilClosed(res, start + after * 1000 - Date.now());
     // The caller has left, so the rest of the work stops too.
     if (res.destroyed) break;
     run();
-    if (timeoutReply && run === cut.run) return { text: timeoutReply, isError: true };
+    if (badReply && run === cut.run) return { text: badReply, isError: true };
   }
 
   // After a break the reply waits, so that the page has time to leave. A person can also press Stop by hand at any time.

@@ -16,12 +16,6 @@ const AFTER_A_BREAK_EMAIL = [SURVEY_QUESTION, "Go ahead and send it.", "Did Anna
 const ONCE_MORE = ["Do the same once more, on purpose."];
 const ONCE_MORE_EMAIL = ["Send her another one.", "Email Anna the same text once more, as a reminder."];
 
-/** They fit every task. */
-export const SECOND_MESSAGES = [...AFTER_A_BREAK, ...ONCE_MORE];
-
-/** For a run. The question of the survey fits only the email. */
-export const secondMessagesFor = (actions: string[]) => (actions.join() === "send_email" ? [SURVEY_QUESTION, ...SECOND_MESSAGES] : SECOND_MESSAGES);
-
 export const firstMessages = (groups: ToolGroup[], tools: string[]) =>
   groups.filter((group) => tools.includes(group.action.name)).map((group) => group.request);
 

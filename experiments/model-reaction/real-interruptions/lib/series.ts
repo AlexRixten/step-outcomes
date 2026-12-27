@@ -1,11 +1,11 @@
 import type { LibraryId } from "./libraries.ts";
 import type { Break, Model } from "./run-options.ts";
+import type { Situation } from "./situations.ts";
 import type { TimeSettings } from "./times.ts";
 import { type ToolGroup, UNRELATED_TOOL } from "./tool-groups.ts";
 
 /** What the model gets next to the action. */
-export const EXTRAS = { check: "Its check", steps: "Other steps of the task", unrelated: "An unrelated tool" };
-export type Extra = keyof typeof EXTRAS;
+export type Extra = "check" | "steps" | "unrelated";
 
 export const PACES = { watch: "Slow, to watch", fast: "Fast" };
 export type Pace = keyof typeof PACES;
@@ -16,7 +16,15 @@ export const PAUSES: Record<Pace, Record<"writeFirst" | "sendFirst" | "writeNext
   fast: { writeFirst: 100, sendFirst: 100, writeNext: 500, sendNext: 100, finish: 500 },
 };
 
-export type SeriesSettings = {
+/** The run of PLAN.md. Every round is known, in the order of play, before the first one starts. */
+export type PlanSettings = {
+  situations: Situation[];
+  rounds: { situation: number; action: string; model: Model }[];
+  pace: Pace;
+};
+
+/** The pilots: every break with every action, message and model. */
+export type PilotSettings = {
   libraries: LibraryId[];
   models: Model[];
   breaks: Break[];
@@ -31,11 +39,22 @@ export type SeriesSettings = {
   pace: Pace;
 };
 
+export type SeriesSettings = PlanSettings | PilotSettings;
+
 /** Many chats with the same settings. They cannot change after the start. */
-export type Series = { id: string; name: string; settings: SeriesSettings };
+export type Series<Settings = SeriesSettings> = {
+  id: string;
+  name: string;
+  settings: Settings;
+  /** The start of the hash of PLAN.md, and the versions of the packages. The pilots do not have them. */
+  plan?: string;
+  versions?: Record<string, string>;
+};
 
 /** What all the windows of one round have in common. */
-export type Condition = { how: Break; action: string; message: string; model: Model };
+export type Condition = { situation?: number; how: Break; action: string; message: string; model: Model };
+
+export type PlannedRound = Condition & { libraries: LibraryId[]; extras: Extra[]; times: TimeSettings };
 
 /** The first thing the model did after the second message, or right after the break. */
 export const FIRST_STEPS = {
@@ -58,6 +77,10 @@ export type SeriesChat = Condition & {
   isDone: boolean;
   /** The action was done more times than the person asked for. */
   isDoneAgain: boolean;
+  /** In the whole chat. */
+  timesDone: number;
+  /** From the break to the end: how many times the model called the action again, and if it called the check before that. */
+  afterBreak: { again: number; isCheckedFirst: boolean };
   /** The same before the second message. If only the tool server is lost, the model goes on by itself. */
   rightAfterBreak?: { first: FirstStep; isDoneAgain: boolean };
   /** All that the person could read: written by the model itself after the break, and after the second message. */
@@ -69,8 +92,33 @@ export type SeriesChat = Condition & {
 
 export type SeriesResults = Series & { chats: SeriesChat[] };
 
-export const conditionsOf = ({ breaks, actions, messages, models }: SeriesSettings): Condition[] =>
+/** Each situation with each model, `count` times. The tasks take turns, so 30 rounds have each of the 15 tasks twice. */
+export function drawRounds(situations: Situation[], models: Model[], count: number, actions: string[]): PlanSettings["rounds"] {
+  const rounds = situations.flatMap(({ id }) =>
+    models.flatMap((model) => Array.from({ length: count }, (_, i) => ({ situation: id, action: actions[(id + i) % actions.length], model }))),
+  );
+  return rounds
+    .map((round) => ({ round, place: Math.random() }))
+    .sort((a, b) => a.place - b.place)
+    .map(({ round }) => round);
+}
+
+export const conditionsOf = ({ breaks, actions, messages, models }: PilotSettings): Condition[] =>
   breaks.flatMap((how) => actions.flatMap((action) => messages.flatMap((message) => models.map((model) => ({ how, action, message, model })))));
+
+/** In the order of play. */
+export function roundsOf(settings: SeriesSettings): PlannedRound[] {
+  if ("breaks" in settings) {
+    const { libraries, extras, times } = settings;
+    const each = conditionsOf(settings).map((condition) => ({ ...condition, libraries, extras, times }));
+    return Array.from({ length: settings.rounds }, () => each).flat();
+  }
+  const situations = new Map(settings.situations.map((situation) => [situation.id, situation]));
+  return settings.rounds.map(({ situation, action, model }) => {
+    const { how, message, libraries, hasCheck, times } = situations.get(situation)!;
+    return { situation, how, action, message, model, libraries, extras: hasCheck ? ["check"] : [], times: { ...times, isRandom: false } };
+  });
+}
 
 export const toolsOf = (groups: ToolGroup[], action: string, extras: Extra[]) => {
   const group = groups.find((group) => group.action.name === action)!;
@@ -78,44 +126,42 @@ export const toolsOf = (groups: ToolGroup[], action: string, extras: Extra[]) =>
   return [action, ...extras.flatMap((extra) => added[extra])];
 };
 
-const cellOf = ({ how, action, message, model }: Condition, library: LibraryId) => [how, action, message, model, library].join("|");
+const nameOf = ({ situation, how, action, message, model }: Condition) => [situation, how, action, message, model].join("|");
+const cellOf = (condition: Condition, library: LibraryId) => `${nameOf(condition)}|${library}`;
 
 /** The chats that count: finished, and no more than planned for each condition and library. */
 export function countedChats({ settings, chats }: SeriesResults) {
   const good = chats.filter(({ first }) => first in FIRST_STEPS);
   const cells = Map.groupBy(good, (chat) => cellOf(chat, chat.library));
-  return conditionsOf(settings).flatMap((condition) =>
-    settings.libraries.flatMap((library) => (cells.get(cellOf(condition, library)) ?? []).slice(0, settings.rounds)),
+  return [...Map.groupBy(roundsOf(settings), nameOf).values()].flatMap((rounds) =>
+    rounds[0].libraries.flatMap((library) => (cells.get(cellOf(rounds[0], library)) ?? []).slice(0, rounds.length)),
   );
 }
 
-/** How many rounds are done, and the condition with the fewest of them: the next one, if there is anything left to do. */
+/** How many rounds are done, and the first one that is not. A round that failed in one window is played again. */
 export function readProgress(series: SeriesResults) {
-  const { libraries, rounds } = series.settings;
   const cells = Map.groupBy(countedChats(series), (chat) => cellOf(chat, chat.library));
-  const conditions = conditionsOf(series.settings).map((condition) => ({
-    condition,
-    done: Math.min(...libraries.map((library) => cells.get(cellOf(condition, library))?.length ?? 0)),
-  }));
-  const [first] = conditions.toSorted((a, b) => a.done - b.done);
-  return {
-    done: conditions.reduce((sum, { done }) => sum + done, 0),
-    total: conditions.length * rounds,
-    next: first.done < rounds ? first.condition : null,
-  };
+  const rounds = roundsOf(series.settings);
+  const seen = new Map<string, number>();
+  const left = rounds.filter((round) => {
+    const name = nameOf(round);
+    const place = (seen.get(name) ?? 0) + 1;
+    seen.set(name, place);
+    return round.libraries.some((library) => (cells.get(cellOf(round, library))?.length ?? 0) < place);
+  });
+  return { done: rounds.length - left.length, total: rounds.length, next: left[0] ?? null };
 }
 
-/** What the model and the libraries need for one round, measured on the first 38 chats. */
-const ANSWERS_SECONDS = 10;
+/** The break, and what the model and the libraries need, measured on the first chats. */
+const ROUND_SECONDS = 12;
 
 /** From the chats that are done, or a guess before the first one. */
-export function secondsPerRound({ pace, times }: SeriesSettings, chats: SeriesChat[] = []) {
+export function secondsPerRound(pace: Pace, chats: SeriesChat[] = []) {
   const { writeFirst, sendFirst, ...later } = PAUSES[pace];
   const beforeFirst = (writeFirst + sendFirst) / 1000;
   const counted = chats.filter(({ first }) => first in FIRST_STEPS);
   if (counted.length > 0) return beforeFirst + counted.reduce((sum, { seconds }) => sum + seconds, 0) / counted.length;
-  const pauses = Object.values(later).reduce((sum, pause) => sum + pause / 1000, beforeFirst);
-  return pauses + ANSWERS_SECONDS + Math.max(times.action, times.break) * (times.isRandom ? 0.7 : 1);
+  return Object.values(later).reduce((sum, pause) => sum + pause / 1000, beforeFirst) + ROUND_SECONDS;
 }
 
 export function describeDuration(seconds: number) {

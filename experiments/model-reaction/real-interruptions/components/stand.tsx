@@ -33,6 +33,7 @@ const LAYOUT: Record<View, string> = {
 const CHATS: Record<LibraryId, ComponentType<ChatProps>> = {
   copilotkit: dynamic(() => import("./chats/copilotkit-chat"), { ssr: false }),
   "assistant-ui-before": dynamic(() => import("./chats/assistant-ui-before-chat"), { ssr: false }),
+  "assistant-ui-no-advice": dynamic(() => import("./chats/assistant-ui-no-advice-chat"), { ssr: false }),
   "assistant-ui-after": dynamic(() => import("./chats/assistant-ui-after-chat"), { ssr: false }),
   "deep-agents": dynamic(() => import("./chats/deep-agents-chat"), { ssr: false }),
 };
@@ -83,7 +84,7 @@ export function Stand({ groups, mocks, hasMap }: { groups: ToolGroup[]; mocks: R
   // A series has settings of its own. What the person chose for this page comes back after it.
   const { round } = series;
   const view = round ? "many" : savedView;
-  const shown = round ? round.series.settings.libraries : view === "one" ? [current] : picked;
+  const shown = round ? round.libraries : view === "one" ? [current] : picked;
   const busy = shown.filter(isBusy);
   const isReady = shown.every(isConnected);
 
@@ -101,7 +102,7 @@ export function Stand({ groups, mocks, hasMap }: { groups: ToolGroup[]; mocks: R
 
   async function send() {
     const chosen = round
-      ? { how: round.how, model: round.model, times: round.times, tools: toolsOf(groups, round.action, round.series.settings.extras), series: round.series.id }
+      ? { how: round.how, model: round.model, times: round.times, tools: toolsOf(groups, round.action, round.extras), series: round.series.id, situation: round.situation }
       : { how, model, times: drawTimes(times), tools };
     const group = groups.find((group) => group.request === text) ?? groups.find((group) => chosen.tools.includes(group.action.name));
     const settings = { ...chosen, text, system: group?.system ?? "", isRequest: isRequest(groups, text) };

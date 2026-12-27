@@ -16,6 +16,8 @@ export type RunSettings = {
   isRequest: boolean;
   /** The id of the series, when the page sends the message by itself. */
   series?: string;
+  /** Its number in PLAN.md, when the series plays the plan. */
+  situation?: number;
 };
 
 export type LostResult = {
