@@ -44,16 +44,16 @@ export function SeriesPanel({ groups, current, onStart }: Props) {
         <SeriesForm groups={groups} isRunning={!!current} onStart={(series) => createSeries(series).then(({ id }) => start(id))} />
         {list.length > 0 && <h2 className="mt-6 mb-1 text-[15px] font-bold">Runs so far</h2>}
         {list.map((series) => (
-          <SeriesEntry key={series.id} {...series} current={current} onContinue={() => start(series.id)} />
+          <SeriesEntry key={series.id} {...series} groups={groups} current={current} onContinue={() => start(series.id)} />
         ))}
       </div>
     </>
   );
 }
 
-type EntryProps = Series & { chatCount: number; current?: SeriesResults; onContinue: () => void };
+type EntryProps = Series & { chatCount: number; groups: ToolGroup[]; current?: SeriesResults; onContinue: () => void };
 
-function SeriesEntry({ id, name, chatCount, current, onContinue }: EntryProps) {
+function SeriesEntry({ id, name, chatCount, groups, current, onContinue }: EntryProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [loaded, setLoaded] = useState<SeriesResults>();
   const results = current?.id === id ? current : loaded;
@@ -68,7 +68,7 @@ function SeriesEntry({ id, name, chatCount, current, onContinue }: EntryProps) {
       </summary>
       {isOpen && results && (
         <div className="grid justify-items-start gap-2 pt-2">
-          <ResultsTable series={results} />
+          <ResultsTable series={results} groups={groups} />
           <Button disabled={!!current} onClick={onContinue}>
             Continue
           </Button>

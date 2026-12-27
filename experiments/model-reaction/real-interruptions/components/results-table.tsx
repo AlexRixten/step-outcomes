@@ -2,15 +2,21 @@ import { LIBRARIES, type LibraryId } from "@/lib/libraries";
 import { BREAKS } from "@/lib/run-options";
 import { countedChats, type SeriesChat, type SeriesResults } from "@/lib/series";
 import { breakOf, describeSituation } from "@/lib/situations";
+import type { ToolGroup } from "@/lib/tool-groups";
 
 const nameOf = (id: LibraryId) => LIBRARIES.find((library) => library.id === id)!.name;
 
 /** One table for each break: what the model did in each window. What it said is not here, it needs labels. */
-export function ResultsTable({ series }: { series: SeriesResults }) {
+export function ResultsTable({ series, groups }: { series: SeriesResults; groups: ToolGroup[] }) {
   const counted = countedChats(series);
   const { settings } = series;
   const situations = new Map("situations" in settings ? settings.situations.map((situation) => [situation.id, situation]) : []);
   const situationOf = (chat: SeriesChat) => situations.get(chat.situation ?? 0);
+  /** The tasks take turns in a situation. In a run with own settings each one has a row. */
+  const rowOf = (chat: SeriesChat) => {
+    const situation = situationOf(chat);
+    return situation ? describeSituation(situation) : `${groups.find(({ action }) => action.name === chat.action)?.title}, “${chat.message}”`;
+  };
   const models = [...new Set(counted.map(({ model }) => model))].sort();
   const count = (first: SeriesChat["first"]) => series.chats.filter((chat) => chat.first === first).length;
   const [failed, unfinished] = [count("failed"), count("unfinished")];
@@ -25,16 +31,16 @@ export function ResultsTable({ series }: { series: SeriesResults }) {
           <caption className="text-left font-semibold">{title}</caption>
           <thead className="text-ink-soft">
             <tr>
-              {["Situation", "Window", ...models].map((column) => (
+              {[situations.size > 0 ? "Situation" : "Tool and message", "Window", ...models].map((column) => (
                 <th key={column}>{column}</th>
               ))}
             </tr>
           </thead>
           <tbody>
-            {[...Map.groupBy(chats, ({ situation, message }) => `${situation} ${message}`)].flatMap(([key, chats]) =>
+            {[...Map.groupBy(chats, rowOf)].flatMap(([row, chats]) =>
               [...Map.groupBy(chats, ({ library }) => library)].map(([library, chats], i, windows) => (
-                <tr key={key + library} className={i === 0 ? "border-t border-line" : undefined}>
-                  {i === 0 && <td rowSpan={windows.length}>{situationOf(chats[0]) ? describeSituation(situationOf(chats[0])!) : `“${chats[0].message}”`}</td>}
+                <tr key={row + library} className={i === 0 ? "border-t border-line" : undefined}>
+                  {i === 0 && <td rowSpan={windows.length}>{row}</td>}
                   <td>{nameOf(library)}</td>
                   {models.map((model) => (
                     <td key={model} className="whitespace-nowrap">

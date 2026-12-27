@@ -29,7 +29,7 @@ const { readSeries } = await import("./real-interruptions/server/series.ts");
 const { readToolGroups } = await import("./real-interruptions/lib/read-cases.ts");
 
 const series = readSeries(run), chats = countedChats(series), progress = readProgress(series);
-if (!series.settings.situations) throw Error(`${run} is a pilot: use score-series.mjs`);
+if (!series.settings.situations) throw Error(`${run} has own settings, not the situations of the plan: use score-series.mjs`);
 const situations = new Map(series.settings.situations.map((s) => [s.id, s]));
 const tasks = new Map(readToolGroups().map((group) => [group.action.name, group]));
 const dir = join(here, "real-interruptions/runs", run), labelsDir = join(dir, "labels");

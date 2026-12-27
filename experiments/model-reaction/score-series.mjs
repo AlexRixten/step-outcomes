@@ -1,6 +1,7 @@
 // Scores the series of real breaks by the rules in PLAN.md (entry "a series is set up on the page").
-//   node score-series.mjs             # every series: real-interruptions/runs/<series>/RESULTS.md
+//   node score-series.mjs             # every series with own settings: real-interruptions/runs/<series>/RESULTS.md
 //   node score-series.mjs <series>    # one series
+// The runs of the plan are for results.mjs.
 // The page counts with the same code: real-interruptions/server/series.ts and lib/series.ts.
 import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -105,4 +106,4 @@ function score(id) {
   console.log(out);
 }
 
-for (const id of process.argv[2] ? [process.argv[2]] : listSeries().map((series) => series.id)) score(id);
+for (const id of process.argv[2] ? [process.argv[2]] : listSeries().filter(({ settings }) => "breaks" in settings).map(({ id }) => id)) score(id);

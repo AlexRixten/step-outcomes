@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { readToolGroups } from "../lib/read-cases.ts";
 import type { LibraryId } from "../lib/libraries.ts";
-import type { FirstStep, PlanSettings, Series, SeriesChat, SeriesResults } from "../lib/series.ts";
+import type { FirstStep, NewSeries, Series, SeriesChat, SeriesResults } from "../lib/series.ts";
 import type { ToolGroup } from "../lib/tool-groups.ts";
 import { type ChatRequest, readCalls, readWords } from "./chat-completions.ts";
 import { type ChatRecord, readAllSettings, readChats, readSettings, saveNewSeries } from "./records.ts";
@@ -12,7 +12,7 @@ const groups = readToolGroups();
 
 const readNear = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 
-export function createSeries({ name, settings }: Pick<Series<PlanSettings>, "name" | "settings">): Series {
+export function createSeries({ name, settings }: NewSeries): Series {
   const id = new Date().toLocaleString("sv").replace(/\D/g, "-"); // 2026-12-24-19-05-33
   const plan = createHash("sha256").update(readNear("../../PLAN.md")).digest("hex").slice(0, 16);
   const series = { id, name: name || id, plan, versions: JSON.parse(readNear("../package.json")).dependencies, settings };
@@ -46,7 +46,7 @@ function readChat({ chatId, lines }: ChatRecord): SeriesChat | undefined {
   const isTested = how === "none" ? isDone : before.some((line) => line.broken);
 
   function readFirstStep(): SeriesChat["first"] {
-    // The provider can fail in the middle too. The rules of the pilots did not have this, and they do not change.
+    // The provider can fail in the middle too. The pilots were counted without this rule, so it is only for the plan.
     const hasEnd = situation === undefined || findAnswers(after, requests.slice(-1)).length > 0;
     if (isTested && answer !== undefined && hasEnd) return nameStep(answer, group!);
     if (!lines.some((line) => line.ended)) return "unfinished";

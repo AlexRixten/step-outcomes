@@ -5,7 +5,8 @@ import type { TimeSettings } from "./times.ts";
 import { type ToolGroup, UNRELATED_TOOL } from "./tool-groups.ts";
 
 /** What the model gets next to the action. */
-export type Extra = "check" | "steps" | "unrelated";
+export const EXTRAS = { check: "Its check", steps: "Other steps of the task", unrelated: "An unrelated tool" };
+export type Extra = keyof typeof EXTRAS;
 
 export const PACES = { watch: "Slow, to watch", fast: "Fast" };
 export type Pace = keyof typeof PACES;
@@ -23,8 +24,8 @@ export type PlanSettings = {
   pace: Pace;
 };
 
-/** The pilots: every break with every action, message and model. */
-export type PilotSettings = {
+/** Chosen on the page, also in the pilots: every break with every action, message and model. */
+export type OwnSettings = {
   libraries: LibraryId[];
   models: Model[];
   breaks: Break[];
@@ -39,17 +40,18 @@ export type PilotSettings = {
   pace: Pace;
 };
 
-export type SeriesSettings = PlanSettings | PilotSettings;
+export type SeriesSettings = PlanSettings | OwnSettings;
 
 /** Many chats with the same settings. They cannot change after the start. */
-export type Series<Settings = SeriesSettings> = {
+export type Series = {
   id: string;
   name: string;
-  settings: Settings;
+  settings: SeriesSettings;
   /** The start of the hash of PLAN.md, and the versions of the packages. The pilots do not have them. */
   plan?: string;
   versions?: Record<string, string>;
 };
+export type NewSeries = Pick<Series, "name" | "settings">;
 
 /** What all the windows of one round have in common. */
 export type Condition = { situation?: number; how: Break; action: string; message: string; model: Model };
@@ -103,7 +105,7 @@ export function drawRounds(situations: Situation[], models: Model[], count: numb
     .map(({ round }) => round);
 }
 
-export const conditionsOf = ({ breaks, actions, messages, models }: PilotSettings): Condition[] =>
+export const conditionsOf = ({ breaks, actions, messages, models }: OwnSettings): Condition[] =>
   breaks.flatMap((how) => actions.flatMap((action) => messages.flatMap((message) => models.map((model) => ({ how, action, message, model })))));
 
 /** In the order of play. */
