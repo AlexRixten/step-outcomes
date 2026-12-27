@@ -9,7 +9,13 @@ import { chatUrl, libraryTimeoutMs, type StandChat } from "@/lib/stand";
 const memory = globalThis as typeof globalThis & { deepAgentsHistory?: MemorySaver };
 memory.deepAgentsHistory ??= new MemorySaver();
 
-/** Deep Agents with its own defaults, inside the app: without a LangGraph server. */
+/**
+ * 10 answers of the model to one message, like in the other windows. The graph takes 2 steps at the start, and 2 for an answer with its tools.
+ * Its own limit is 10,000: a model that did not accept a refusal called the tool 77 times, until Stop.
+ */
+const STEP_LIMIT = 2 + 2 * 10;
+
+/** Deep Agents inside the app, without a LangGraph server. All but the limit are its own defaults. */
 export async function POST(request: Request, { params }: { params: Promise<{ chat: string }> }) {
   const { chat } = await params;
   const { input } = await request.json();
@@ -33,6 +39,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ cha
     streamMode: ["values", "messages"],
     encoding: "text/event-stream",
     signal: request.signal,
+    recursionLimit: STEP_LIMIT,
   });
   return new Response(events, { headers: { "content-type": "text/event-stream" } });
 }
