@@ -40,6 +40,11 @@ export function log(id: string, level: LogLine["level"], text: string) {
 export const changeLine = (id: string, lineId: number, text: string) =>
   changeChat(id, { log: getChat(id).log.map((line) => (line.id === lineId ? { ...line, text } : line)) });
 
+/** No page shows these chats any more, and runs/ has all that is counted. The consoles of a long run would fill the memory. */
+export function forgetLogs(session: string) {
+  for (const [id, chat] of chats) if (id.startsWith(`${session}.`)) chats.set(id, { ...chat, log: [] });
+}
+
 /** Calls back after every change, until the returned function is called. */
 export function watchChats(watcher: (chatId: string) => void) {
   watchers.add(watcher);

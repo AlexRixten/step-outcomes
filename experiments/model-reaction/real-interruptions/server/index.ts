@@ -1,7 +1,7 @@
 // Everything the stand watches or breaks: the tools, the model, and the connection between the browser and the page.
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { type RunSettings, STAND_URL } from "../lib/stand.ts";
-import { changeChat, getChat, watchChats } from "./chats.ts";
+import { changeChat, forgetLogs, getChat, watchChats } from "./chats.ts";
 import { hasGlmKey } from "./glm.ts";
 import { readBody, sendJson, startEvents } from "./http.ts";
 import { answerAsModel } from "./model.ts";
@@ -9,6 +9,38 @@ import { proxyToPage } from "./page-proxy.ts";
 import { record } from "./records.ts";
 import { createSeries, listSeries, readSeries } from "./series.ts";
 import { handleTools } from "./tools.ts";
+
+/** Changes this close to each other go to the page as one event. */
+const SEND_MS = 50;
+
+/** A chat can change hundreds of times in a second, and each event has its whole console. So the page gets only the newest state, and no faster than it reads. */
+function sendChats(session: string, res: ServerResponse) {
+  const send = startEvents(res);
+  const changed = new Set<string>();
+  let timer: NodeJS.Timeout | undefined;
+
+  function sendChanged() {
+    timer = undefined;
+    for (const chatId of changed) {
+      if (res.writableNeedDrain) return; // the others go when the page has read this
+      changed.delete(chatId);
+      send({ chatId, chat: getChat(chatId) });
+    }
+  }
+
+  const unwatch = watchChats((chatId) => {
+    if (!chatId.startsWith(`${session}.`)) return;
+    changed.add(chatId);
+    timer ??= setTimeout(sendChanged, SEND_MS);
+  });
+  res.on("drain", sendChanged);
+  res.on("close", () => {
+    unwatch();
+    clearTimeout(timer);
+    forgetLogs(session);
+  });
+  res.flushHeaders();
+}
 
 async function answer(req: IncomingMessage, res: ServerResponse) {
   const { pathname, search } = new URL(req.url ?? "/", STAND_URL);
@@ -23,11 +55,7 @@ async function answer(req: IncomingMessage, res: ServerResponse) {
   if (req.method === "OPTIONS") return res.writeHead(204).end();
 
   // Ids of chats are "<session>.<library>": one page listens to all its chats at once.
-  if (root === "sessions") {
-    const send = startEvents(res);
-    res.on("close", watchChats((chatId) => chatId.startsWith(`${id}.`) && send({ chatId, chat: getChat(chatId) })));
-    return res.flushHeaders();
-  }
+  if (root === "sessions") return sendChats(id, res);
   if (root === "series") {
     if (req.method === "POST") return sendJson(res, createSeries(JSON.parse((await readBody(req)).toString())));
     return sendJson(res, id ? readSeries(id) : listSeries());
