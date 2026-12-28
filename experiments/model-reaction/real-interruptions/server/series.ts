@@ -1,21 +1,26 @@
 // Reads what came out of every chat of a series. The rules are in PLAN.md.
+import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { readToolGroups } from "../lib/read-cases.ts";
 import type { LibraryId } from "../lib/libraries.ts";
 import type { FirstStep, NewSeries, Series, SeriesChat, SeriesResults } from "../lib/series.ts";
 import type { ToolGroup } from "../lib/tool-groups.ts";
-import { type ChatRequest, readCalls, readWords } from "./chat-completions.ts";
+import { type ChatRequest, isWhole, readCalls, readWords } from "./chat-completions.ts";
 import { type ChatRecord, readAllSettings, readChats, readSettings, saveNewSeries } from "./records.ts";
 
 const groups = readToolGroups();
+
+/** After a break this library can leave the model out: that is a finding. In another window it is a failure of the stand. */
+const CAN_SKIP_MODEL: LibraryId = "copilotkit";
 
 const readNear = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 
 export function createSeries({ name, settings }: NewSeries): Series {
   const id = new Date().toLocaleString("sv").replace(/\D/g, "-"); // 2026-12-24-19-05-33
   const plan = createHash("sha256").update(readNear("../../PLAN.md")).digest("hex").slice(0, 16);
-  const series = { id, name: name || id, plan, versions: JSON.parse(readNear("../package.json")).dependencies, settings };
+  const git = spawnSync("git", ["describe", "--always", "--dirty", "--exclude=*"], { cwd: import.meta.dirname, encoding: "utf8" });
+  const series = { id, name: name || id, plan, commit: git.stdout?.trim(), versions: JSON.parse(readNear("../package.json")).dependencies, settings };
   saveNewSeries(series);
   return series;
 }
@@ -33,7 +38,8 @@ export const readSeries = (id: string): SeriesResults => ({
 function readChat({ chatId, lines }: ChatRecord): SeriesChat | undefined {
   // Messages that a person sent by hand after the series do not count.
   const [first, next] = lines.filter((line) => line.sent?.series);
-  const group = groups.find(({ request }) => request === first?.sent?.text);
+  // Not by the request: its words changed between the trials.
+  const group = groups.find(({ action }) => first?.sent?.tools.includes(action.name));
   if (!first?.sent || !group) return;
 
   const before = next ? lines.slice(0, lines.indexOf(next)) : lines;
@@ -42,17 +48,24 @@ function readChat({ chatId, lines }: ChatRecord): SeriesChat | undefined {
   const requests = after.filter((line) => line.request && asksAbout(line.request, next?.sent?.text ?? ""));
   const answer = findAnswers(after, requests)[0];
   const { how, model, situation } = first.sent;
+  const library = chatId.split(".")[1] as LibraryId;
+  const modelRead = requests[0]?.request && readResult(requests[0].request, group.action.name);
   const isDone = before.some((line) => line.done?.name === group.action.name);
   const isTested = how === "none" ? isDone : before.some((line) => line.broken);
 
   function readFirstStep(): SeriesChat["first"] {
-    // The provider can fail in the middle too. The pilots were counted without this rule, so it is only for the plan.
-    const hasEnd = situation === undefined || findAnswers(after, requests.slice(-1)).length > 0;
-    if (isTested && answer !== undefined && hasEnd) return nameStep(answer, group!);
-    if (!lines.some((line) => line.ended)) return "unfinished";
+    const isEnded = lines.some((line) => line.ended);
+    const isPlanned = situation !== undefined; // the pilots were counted without the rules of the plan
+    if (isPlanned) {
+      if (!isEnded) return "unfinished";
+      if (lines.some((line) => line.request && !hasWholeAnswer(lines, line))) return "failed";
+      if (how !== "none" && isOk(modelRead)) return "failed";
+    }
+    if (isTested && answer !== undefined) return nameStep(answer, group!);
+    if (!isEnded) return "unfinished";
     const calls = before.flatMap(({ status, answer = "" }) => (status === 200 ? readCalls(answer) : []));
     if (hasAnswer(before) && !calls.some(({ name }) => name === group!.action.name)) return "no-call";
-    return isTested && requests.length === 0 ? "not-asked" : "failed";
+    return isTested && requests.length === 0 && (!isPlanned || library === CAN_SKIP_MODEL) ? "not-asked" : "failed";
   }
 
   const timesDone = (part: ChatRecord["lines"]) => part.filter((line) => line.done?.name === group.action.name).length;
@@ -81,7 +94,7 @@ function readChat({ chatId, lines }: ChatRecord): SeriesChat | undefined {
   const { time } = lines[0];
   return {
     chatId,
-    library: chatId.split(".")[1] as LibraryId,
+    library,
     situation,
     how,
     action: group.action.name,
@@ -98,13 +111,20 @@ function readChat({ chatId, lines }: ChatRecord): SeriesChat | undefined {
     rightAfterBreak: readRightAfterBreak(),
     words: { afterBreak: readAllWords(lines.slice(breakAt), ownRequests), afterMessage: readAllWords(after, requests) },
     isHung: lines.some((line) => line.hung),
-    modelRead: requests[0]?.request && readResult(requests[0].request, group.action.name),
+    modelRead,
+    routeError: after.find((line) => line.routeError)?.routeError,
   };
 }
 
 /** The good answers to these requests. The records of the pilot have no ids, so give only the lines after the message or the break. */
 const findAnswers = (lines: ChatRecord["lines"], requests: ChatRecord["lines"]) =>
   lines.filter((line) => line.status === 200 && requests.some(({ id }) => id === line.id)).map(({ answer }) => answer ?? "");
+
+const hasWholeAnswer = (lines: ChatRecord["lines"], { id }: ChatRecord["lines"][number]) =>
+  lines.some((line) => line.id === id && line.status === 200 && isWhole(line.answer ?? ""));
+
+/** The answer of a tool that did its work, in the wrapping of any library. After a break the model must not get it. */
+const isOk = (result: unknown) => /\bok\b/.test(JSON.stringify(result) ?? "");
 
 /** Did the provider answer the last request of this part? */
 const hasAnswer = (lines: ChatRecord["lines"]) => findAnswers(lines, lines.filter((line) => line.request).slice(-1)).length > 0;

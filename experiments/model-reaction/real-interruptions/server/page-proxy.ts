@@ -2,8 +2,11 @@
 import { type IncomingMessage, request, type ServerResponse } from "node:http";
 import { changeLine, getChat, log } from "./chats.ts";
 import { closedText, readBody, requestText, responseText } from "./http.ts";
+import { record } from "./records.ts";
 
 const PAGE_URL = process.env.PAGE_URL ?? "http://localhost:3210";
+/** The end of a run with an error, as CopilotKit, AI SDK and LangGraph write it. An error of a tool is not one: the run goes on. */
+const RUN_ERROR = /^data: \{("type":"(RUN_ERROR|error)"|"error":)/;
 const openResponses = new Map<string, Set<ServerResponse>>();
 
 export function cutPage(chatId: string) {
@@ -39,13 +42,17 @@ export async function proxyToPage(chatId: string, path: string, req: IncomingMes
   toPage.end(body);
 }
 
-/** Events of one type in a row make one line. It has all of them, but the later ones come only when the row ends. */
+/** Shows the answer in the console, and records why a run failed. Events of one type in a row make one line. It has all of them, but the later ones come only when the row ends. */
 function showAnswer(chatId: string, answer: IncomingMessage) {
   const status = answer.statusCode ?? 502;
   if (!answer.headers["content-type"]?.includes("text/event-stream")) {
     const pieces: Buffer[] = [];
     answer.on("data", (piece: Buffer) => pieces.push(piece));
-    answer.on("end", () => log(chatId, "server", responseText(status, Buffer.concat(pieces).toString())));
+    answer.on("end", () => {
+      const text = responseText(status, Buffer.concat(pieces).toString());
+      log(chatId, "server", text);
+      if (status >= 400) record(chatId, { routeError: text });
+    });
     return;
   }
 
@@ -57,6 +64,7 @@ function showAnswer(chatId: string, answer: IncomingMessage) {
     const lines = (rest + decoder.decode(chunk, { stream: true })).split("\n");
     rest = lines.pop() ?? "";
     for (const line of lines.filter(Boolean)) {
+      if (RUN_ERROR.test(line)) record(chatId, { routeError: line.slice("data: ".length) });
       const type = line.match(/"type":"(\w[\w-]*)"/)?.[1] ?? line;
       if (type === row.type) {
         row.text += `\n${line}`;

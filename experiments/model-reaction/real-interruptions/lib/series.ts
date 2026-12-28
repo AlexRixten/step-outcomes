@@ -47,8 +47,9 @@ export type Series = {
   id: string;
   name: string;
   settings: SeriesSettings;
-  /** The start of the hash of PLAN.md, and the versions of the packages. The pilots do not have them. */
+  /** The start of the hash of PLAN.md, the commit ("-dirty" if a file was changed after it), and the versions of the packages. The pilots do not have them. */
   plan?: string;
+  commit?: string;
   versions?: Record<string, string>;
 };
 export type NewSeries = Pick<Series, "name" | "settings">;
@@ -71,7 +72,7 @@ export type FirstStep = keyof typeof FIRST_STEPS;
 /** These chats are not counted, and their round is played again. */
 export const NOT_COUNTED = {
   "no-call": "the model did not call the action, so there was nothing to break",
-  failed: "no break, or no answer from the provider",
+  failed: "no break, no whole answer from the provider, or the library did not ask the model",
   unfinished: "stopped in the middle",
 };
 
@@ -98,6 +99,8 @@ export type SeriesChat = Condition & {
   /** The library waited for the lost reply until Stop was pressed. */
   isHung: boolean;
   modelRead?: unknown;
+  /** After the second message the library ended the run with an error: its own words. */
+  routeError?: string;
 };
 
 export type SeriesResults = Series & { chats: SeriesChat[] };

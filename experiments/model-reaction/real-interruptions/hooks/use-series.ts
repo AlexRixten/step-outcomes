@@ -51,6 +51,8 @@ export function useSeries(firstMessageOf: (action: string) => string, page: Page
   ];
   const pause = steps?.[round!.step]?.pause;
   const isIdle = !!round && page.isIdle(round.libraries);
+  // After a lost page CopilotKit goes on without the window. Its last answers belong to the records, so the end of the round waits for them.
+  const isReady = isIdle && (round.step < steps!.length - 1 || page.lastSign !== null);
 
   const runStep = useEffectEvent(async () => {
     if (!round || !steps) return;
@@ -63,10 +65,10 @@ export function useSeries(firstMessageOf: (action: string) => string, page: Page
   const isCurrent = useEffectEvent((old: Round) => old === round);
 
   useEffect(() => {
-    if (pause === undefined || !isIdle) return;
+    if (pause === undefined || !isReady) return;
     const timer = setTimeout(() => runStep().catch(() => {}), pause); // with no stand, the round starts again below
     return () => clearTimeout(timer);
-  }, [round, pause, isIdle]);
+  }, [round, pause, isReady]);
 
   // A stand that was started again remembers nothing, so the round starts again too.
   useEffect(() => {

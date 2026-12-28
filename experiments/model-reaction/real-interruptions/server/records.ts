@@ -22,6 +22,8 @@ type Line = {
   answer?: string;
   done?: Omit<ToolCall, "id">;
   broken?: Break;
+  /** The library ended the run with an error: what its route sent to the page. */
+  routeError?: string;
   /** Only in a series: the round is over, and Stop was pressed because the library waited forever. */
   ended?: true;
   hung?: true;

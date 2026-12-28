@@ -18,11 +18,19 @@ type Delta = {
   tool_calls?: { index: number; id?: string; function?: Partial<ApiCall["function"]> }[] | null;
 };
 
-const readDeltas = (stream: string) =>
+type Choice = { delta?: Delta; finish_reason?: string | null };
+
+/** A stream that broke off can end with half a line. */
+const readChoices = (stream: string) =>
   stream
     .split("\n")
     .filter((line) => line.startsWith("data: {"))
-    .map((line): Delta => JSON.parse(line.slice("data: ".length)).choices?.[0]?.delta ?? {});
+    .map((line): Choice => parseOr(line.slice("data: ".length), {}).choices?.[0] ?? {});
+
+const readDeltas = (stream: string) => readChoices(stream).map(({ delta }) => delta ?? {});
+
+/** Did the model end the answer by itself? It did not if the answer was too long, was stopped by a filter, or broke off. */
+export const isWhole = (stream: string) => readChoices(stream).some(({ finish_reason }) => finish_reason === "stop" || finish_reason === "tool_calls");
 
 /** What the person can read of a streamed answer. */
 export const readWords = (stream: string) => readDeltas(stream).map(({ content }) => content ?? "").join("").trim();
@@ -39,13 +47,13 @@ export function readCalls(stream: string) {
   return calls.map(toToolCall);
 }
 
-const toToolCall = ({ id, function: { name, arguments: args } }: ApiCall): ToolCall => ({ id, name, arguments: parseArguments(args) });
-
 /** A real model can also write arguments that are not JSON. */
-function parseArguments(args: string): ToolCall["arguments"] {
+const toToolCall = ({ id, function: { name, arguments: args } }: ApiCall): ToolCall => ({ id, name, arguments: parseOr(args, { "not JSON": args }) });
+
+function parseOr(text: string, other: object) {
   try {
-    return JSON.parse(args);
+    return JSON.parse(text);
   } catch {
-    return { "not JSON": args };
+    return other;
   }
 }
