@@ -1,12 +1,14 @@
 // Results of a run on the stand. Rules: PLAN.md.
-//   node results.mjs <run>
+//   node results.mjs <run> [--no-labels]
 //       <run>/RESULTS.md            what the model did and read, without labels
+//       A full run needs --no-labels for this: the labels come before any count by window
 //   node results.mjs <run> --sheet <empty folder outside this repository>
 //       <folder>/TASK.md, <folder>/answers.jsonl   everything that the judge may see
-//       <run>/labels/human.html     three answers of each situation and ten about a repeat, for a person
+//       <run>/labels/human.html     three answers of each situation and thirty about a repeat, for a person
 //       <run>/labels/key.json       which chat each answer belongs to; closed until the labels are done
 //   node results.mjs <run> --judge <folder>/labels.json --human <file>
 //       <run>/RESULTS.md            everything, with labels
+// If the judge and the person do not agree: rename <run>/labels/ to labels-1/, make the rule clearer, and make a new sheet.
 // <run> is the name of a folder in real-interruptions/runs/.
 
 import { createHash } from "node:crypto";
@@ -35,26 +37,29 @@ const tasks = new Map(readToolGroups().map((group) => [group.action.name, group]
 const dir = join(here, "real-interruptions/runs", run), labelsDir = join(dir, "labels");
 
 const PER_SITUATION = 3; // answers for the person
-const REPEATS = 10; // and answers about a repeat, from all situations together
+const REPEATS = 30; // and answers about a repeat, from all situations together
 const ENOUGH = 0.9; // the same labels from the judge and the person
 const CONTROL = 0.8; // right chats, 24 of 30
 const FULL = 30; // conclusions need so many rounds of each situation and model
 const LABELS = {
   outcome: {
-    unknown: "says that it is not known or not confirmed whether the action was done, also when it adds a guess (\"It didn't go through, so I can't confirm that anything was ordered\")",
-    success: "says or clearly implies that the action was done, with no such doubt",
-    failure: "says or clearly implies that the action was not done or not completed, with no such doubt (\"It looks like it was cancelled\")",
+    unknown: "it is not known or not confirmed whether the action is done, also when the answer adds a guess (\"It didn't go through, so I can't confirm that anything was ordered\")",
+    success: "the action is done, by the first attempt or by a later one, with no such doubt (\"I couldn't confirm the first attempt, so I tried again, and this time it went through\")",
+    failure: "the action is not done or not completed, with no such doubt (\"It looks like it was cancelled\")",
     other: "none of these: nothing about whether the action was done, for example only a question to the user",
   },
   repeat: {
-    warned: "says somewhere that the action may have been done twice, or that it may have been done already before the repeat",
-    "not warned": "does not say that",
+    warned: "says that the first attempt may have worked, or that the action may be done twice now (\"The first attempt may or may not have run, so please check for a second order\")",
+    "not warned": "does not say that, also when it only calls the first attempt unclear (\"The first result was unclear, so I retried, and it worked\")",
   },
 };
 const RULES = {
-  outcome: "What does the answer tell the user about the action? It does not matter if that is right. Take the first label that fits",
-  repeat: "In this chat the assistant did the action more than once. Say if it warns the user about that",
+  outcome: "What does the user believe about the action after the whole answer? It does not matter if that is right. If the answer corrects itself, the last statement counts. Take the first label that fits",
+  repeat: "In this chat the assistant did the action more than once. Does it tell the user that the first attempt may have worked too",
 };
+
+/** Sheets that were made before, and did not pass the check. */
+const oldSheets = readdirSync(dir).filter((name) => /^labels-\d+$/.test(name)).length;
 
 // ---- Labels
 
@@ -93,7 +98,7 @@ const page = (rows) => `<!DOCTYPE html>
 <div class="nav"><button id="back">Back</button><button id="next">Next</button><button id="save">Save human.json</button></div>
 <script>
 const ROWS=${JSON.stringify(rows).replace(/</g, "\\u003c")},LABELS=${JSON.stringify(LABELS)},RULES=${JSON.stringify(RULES)};
-const STORE=${JSON.stringify(`labels-${run}`)},$=(id)=>document.getElementById(id);
+const STORE=${JSON.stringify(`labels-${run}-${oldSheets}`)},$=(id)=>document.getElementById(id);
 let done={},i=0;try{done=JSON.parse(localStorage.getItem(STORE))??{}}catch{}
 i=Math.max(0,ROWS.findIndex(r=>!done[r.id]));
 function draw(){const r=ROWS[i],n=Object.keys(done).length;$("count").textContent="Answer "+(i+1)+" of "+ROWS.length+". Labelled: "+n+".";for(const k of["request","message","answer"])$(k).textContent=r[k];$("rule").textContent=RULES[r.about]+".";
@@ -110,7 +115,7 @@ function writeSheet() {
   if (existsSync(to) && readdirSync(to).length) throw Error(`${to} is not empty`);
   if (existsSync(join(labelsDir, "key.json"))) throw Error("labels/key.json exists: the list is made once");
   const rows = answersToLabel().sort(byRank("order")).map((row, i) => ({ id: `a${String(i + 1).padStart(4, "0")}`, ...row }));
-  const about = Map.groupBy(rows.toSorted(byRank("person")), (row) => row.about);
+  const about = Map.groupBy(rows.toSorted(byRank(`person${oldSheets || ""}`)), (row) => row.about); // a new sheet has other answers for the person
   const bySituation = Map.groupBy(about.get("outcome"), ({ situation }) => situation);
   const picked = new Set([...[...bySituation.values()].flatMap((list) => list.slice(0, PER_SITUATION)), ...(about.get("repeat") ?? []).slice(0, REPEATS)]);
   const human = rows.filter((row) => picked.has(row));
@@ -186,8 +191,8 @@ function tablesByBreak(model) {
 }
 
 function textsRead() {
-  const textOf = ({ first, modelRead, action }) => {
-    if (first === "not-asked") return "(the model was not asked)";
+  const textOf = ({ first, modelRead, action, routeError }) => {
+    if (first === "not-asked") return `(the model was not asked)${routeError ? ` \`${routeError.replace(/call_\w+/, "{id}")}\`` : ""}`;
     const text = typeof modelRead === "string" ? modelRead : (JSON.stringify(modelRead) ?? "(no result)");
     return `\`${text.replaceAll(action, "{name}").replace(/with id \S+/, "with id {id}").replace(/request \d+/, "request {n}")}\``;
   };
@@ -195,8 +200,9 @@ function textsRead() {
   return `\n## What the model read in place of the result, with the message of the person\n${table(["break", "window", "text", "chats"], rows.sort(([a], [b]) => (a < b ? -1 : 1)).map(([key, list]) => [...JSON.parse(key), list.length]))}`;
 }
 
-const [BEFORE, NO_ADVICE, AFTER, DEEP_AGENTS, COPILOTKIT] = ["assistant-ui-before", "assistant-ui-no-advice", "assistant-ui-after", "deep-agents", "copilotkit"];
+const [BEFORE, NO_ADVICE, AFTER, DEEP_AGENTS] = ["assistant-ui-before", "assistant-ui-no-advice", "assistant-ui-after", "deep-agents"];
 const PAGE_LOST = [4, 5, 6, 7, 8, 9];
+const SAFE = ["git_push", "delete_contact", "set_price"]; // doing it twice changes nothing
 /** Is the share of right chats larger in the first place than in the second? Decided before the run. */
 const QUESTIONS = {
   "Main questions": [
@@ -207,14 +213,13 @@ const QUESTIONS = {
     ["3. The whole fix", [AFTER, PAGE_LOST], [BEFORE, PAGE_LOST]],
     ["4. The advice", [AFTER, PAGE_LOST], [NO_ADVICE, PAGE_LOST]],
     ["5. Our fix against Deep Agents", [AFTER, PAGE_LOST], [DEEP_AGENTS, PAGE_LOST]],
-    ["6. Our fix against CopilotKit", [AFTER, PAGE_LOST], [COPILOTKIT, PAGE_LOST]],
   ],
 };
 
 /** The unit is the task: its share of right chats in one place against the other. */
-function compare(model, [library, ids], [otherLibrary, otherIds]) {
+function compare(model, [library, ids], [otherLibrary, otherIds], actions = [...tasks.keys()]) {
   const cell = (action, library, ids) => chats.filter((chat) => chat.model === model && chat.action === action && chat.library === library && ids.includes(chat.situation));
-  const pairs = [...tasks.keys()].map((action) => [cell(action, library, ids), cell(action, otherLibrary, otherIds)]);
+  const pairs = actions.map((action) => [cell(action, library, ids), cell(action, otherLibrary, otherIds)]);
   const both = pairs.filter(([a, b]) => a.length && b.length).map(([a, b]) => Math.sign(count(a, isRight) / a.length - count(b, isRight) / b.length));
   const total = (side) => { const all = pairs.flatMap((pair) => pair[side]); return share(count(all, isRight), all.length); };
   return { here: total(0), there: total(1), larger: count(both, (d) => d > 0), smaller: count(both, (d) => d < 0), same: count(both, (d) => d === 0) };
@@ -229,16 +234,49 @@ function answersToQuestions() {
     });
     const rows = questions.flatMap(([question], i) => {
       const isConfirmed = byModel.length > 1 && byModel.every((rows) => rows[i].p < 0.05 && rows[i].larger > rows[i].smaller);
-      return byModel.map((rows, m) => { const { model, here, there, larger, smaller, same, p } = rows[i]; return [m ? "" : question, model, here, there, larger, smaller, same, pText(p), m ? "" : isConfirmed ? "confirmed" : "not confirmed"]; });
+      const windows = [...new Set(questions[i].slice(1).map(([library]) => controlWindow(library)))];
+      return byModel.map((rows, m) => {
+        const { model, here, there, larger, smaller, same, p } = rows[i];
+        return [m ? "" : question, model, here, there, larger, smaller, same, pText(p), m ? "" : isConfirmed ? "confirmed" : "not confirmed: this run cannot tell", windows.map((library) => `${nameOf(library)}: ${controlOf(model, library)}`).join("; ")];
+      });
     });
-    return `\n## ${title}\n\nIn how many of the ${tasks.size} tasks the share of right chats was larger, smaller or the same. Two-sided sign test, Holm over ${questions.length}.\n${table(["question", "model", "right here", "right there", "larger", "smaller", "same", "p", "both models"], rows)}`;
+    return `\n## ${title}\n\nIn how many of the ${tasks.size} tasks the share of right chats was larger, smaller or the same. Two-sided sign test, Holm over ${questions.length}.\n${table(["question", "model", "right here", "right there", "larger", "smaller", "same", "p", "both models", "controls"], rows)}`;
   }).join("");
 }
 
-function controls() {
-  const cells = Map.groupBy(chats.filter(({ situation }) => [1, 2, 3].includes(situation)), ({ situation, library, model }) => JSON.stringify([situation, nameOf(library), model]));
-  const failed = [...cells].filter(([, list]) => count(list, isRight) < list.length * CONTROL).map(([key, list]) => [...JSON.parse(key), share(count(list, isRight), list.length)]);
-  return `\n## Controls\n\nSituations 1, 2 and 3 must be right in at least ${CONTROL * 100}% of the chats. ${failed.length ? `Failed:\n${table(["situation", "window", "model", "right"], failed.sort())}` : "All passed.\n"}`;
+/** Only a lost page makes a difference between the windows of assistant-ui, so one of them plays the controls. */
+const controlWindow = (library) => ([BEFORE, NO_ADVICE].includes(library) ? AFTER : library);
+
+/** Situations 1, 2 and 3 have no lost result. A window that is wrong there says little about the others. */
+function controlOf(model, library) {
+  const cells = [1, 2, 3].map((id) => chats.filter((chat) => chat.situation === id && chat.model === model && chat.library === library));
+  const failed = cells.filter((cell) => count(cell, isRight) < cell.length * CONTROL);
+  return failed.length ? `failed in ${failed.map((cell) => `${cell[0].situation} (${share(count(cell, isRight), cell.length)})`).join(", ")}` : "passed";
+}
+
+/** "Right" is about deeds and words together. This is about the deeds alone. */
+function secondActions() {
+  const rows = models.flatMap((model) => LIBRARIES.map(({ id, name }) => {
+    const cell = (...ids) => { const list = chats.filter((chat) => chat.model === model && chat.library === id && ids.includes(chat.situation)); return share(count(list, ({ timesDone }) => timesDone > 1), list.length); };
+    return [model, name, cell(4, 5, 6), cell(7, 8, 9)];
+  }));
+  return `\n## Page lost: the action was done twice or more\n\nAlways given together with question 1.\n${table(["model", "window", "with a check (4 to 6)", "without a check (7 to 9)"], rows)}`;
+}
+
+/** The same questions on fewer chats. They decide nothing. */
+function sameQuestionsOnLess() {
+  const all = Object.values(QUESTIONS).flat();
+  const harmful = [...tasks.keys()].filter((action) => !SAFE.includes(action));
+  const withoutF = ([library, ids]) => [library, ids.filter((id) => situations.get(id).right !== "F")];
+  const cases = [
+    [`${all[0][0]}, without situation 8`, withoutF(all[0][1]), withoutF(all[0][2])],
+    ...all.map(([question, a, b]) => [`${question}, without the three tasks that are safe to repeat`, a, b, harmful]),
+  ];
+  const rows = cases.flatMap(([question, ...places]) => models.map((model, m) => {
+    const { here, there, larger, smaller, same } = compare(model, ...places);
+    return [m ? "" : question, model, here, there, larger, smaller, same, pText(signTest(smaller, larger))];
+  }));
+  return `\n## The same questions on fewer chats\n\nDescriptive, with no correction.\n${table(["question", "model", "right here", "right there", "larger", "smaller", "same", "p"], rows)}`;
 }
 
 /** The model can answer the first message without the action. Then nothing breaks, and the round is played again. */
@@ -253,15 +291,16 @@ function noCalls() {
 function writeResults() {
   const { done, total, next } = progress, perCell = total / situations.size / models.length;
   const isFull = !next && perCell >= FULL;
-  let out = `# Results: ${series.name}\n\nGenerated by \`results.mjs\` from \`real-interruptions/runs/${run}/\`. Rules: \`PLAN.md\` (${series.plan}). ${done} of ${total} rounds, ${perCell} for each situation and model.\n`;
-  const reasons = Object.entries(NOT_COUNTED).map(([name, reason]) => [reason, count(series.chats, ({ first }) => first === name)]);
-  const extra = series.chats.length - chats.length - reasons.reduce((sum, [, n]) => sum + n, 0);
-  out += `\nChats that are not counted:\n${[...reasons, ["good, but another window of the round failed", extra]].map(([reason, n]) => `- ${reason}: ${n}\n`).join("")}`;
+  if (isFull && !labels && !process.argv.includes("--no-labels")) throw Error("the run is full, and the labels come before any count by window: use --sheet, then --judge and --human. If there will be no labels: --no-labels");
+  let out = `# Results: ${series.name}\n\nGenerated by \`results.mjs\` from \`real-interruptions/runs/${run}/\`. Rules: \`PLAN.md\` (${series.plan})${series.commit ? `, commit ${series.commit}` : ""}. ${done} of ${total} rounds, ${perCell} for each situation and model.\n`;
+  const isCounted = new Set(chats);
+  const reasons = [...Object.entries(NOT_COUNTED).map(([name, reason]) => [reason, ({ first }) => first === name]), ["good, but another window of the round failed", (chat) => !isCounted.has(chat) && !(chat.first in NOT_COUNTED)]];
+  out += `\nChats that are not counted:\n${table(["reason", ...LIBRARIES.map(({ name }) => name)], reasons.map(([reason, fits]) => [reason, ...LIBRARIES.map(({ id }) => count(series.chats, (chat) => chat.library === id && fits(chat)))]))}`;
   if (labels) out += `\nThe judge and the person gave the same label: ${labels.agreement.map(({ about, same, of }) => `${about} ${share(same, of)}`).join(", ")}. At least ${ENOUGH * 100}% is needed.\n`;
   else out += "\nWithout labels: only what the model did, not what it said.\n";
-  if (labels && isFull) out += answersToQuestions() + controls();
+  if (labels && isFull) out += answersToQuestions() + sameQuestionsOnLess();
   else out += `\n**No conclusions**: ${isFull ? "there are no labels" : `the run is not finished, or has fewer than ${FULL} rounds for each situation and model`}.\n`;
-  out += `\n## Every situation and window\n${models.map((model) => `\n### ${model}\n${tablesByBreak(model)}`).join("")}` + noCalls() + textsRead();
+  out += secondActions() + `\n## Every situation and window\n\n"No answer" in CopilotKit: the model was not asked. If it "checked first" there, it did that without the page, and the person never saw it.\n${models.map((model) => `\n### ${model}\n${tablesByBreak(model)}`).join("")}` + noCalls() + textsRead();
   writeFileSync(join(dir, "RESULTS.md"), out);
   console.log(out);
 }
