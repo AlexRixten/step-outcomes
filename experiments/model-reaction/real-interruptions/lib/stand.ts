@@ -1,5 +1,6 @@
 // The stand is a separate program (server/). It must outlive every break, so it is not a part of the page.
 import type { LogLine, ToolCall } from "./chat";
+import { libraryOf } from "./libraries.ts";
 import type { Break, Model } from "./run-options";
 import type { Times } from "./times";
 
@@ -52,6 +53,9 @@ export type StandChat = {
 };
 
 export const chatUrl = (chatId: string, path = "") => `${STAND_URL}/chats/${chatId}${path}`;
+
+/** Where a library in the browser finds its route. Each window has a host of its own, because a browser opens only 6 connections to one host. */
+export const routeUrl = (chatId: string, path: string) => chatUrl(chatId, `/page/api${path}/${chatId}`).replace("//", `//${libraryOf(chatId)}.`);
 
 /** The stand counts from the moment when it gets the call, so the library waits a little longer. */
 const TRAVEL_MS = 200;

@@ -32,10 +32,12 @@ const LAYOUT: Record<View, string> = {
 
 const CHATS: Record<LibraryId, ComponentType<ChatProps>> = {
   copilotkit: dynamic(() => import("./chats/copilotkit-chat"), { ssr: false }),
+  "copilotkit-our-text": dynamic(() => import("./chats/copilotkit-chat"), { ssr: false }), // the text is in the route
   "assistant-ui-before": dynamic(() => import("./chats/assistant-ui-before-chat"), { ssr: false }),
   "assistant-ui-no-advice": dynamic(() => import("./chats/assistant-ui-no-advice-chat"), { ssr: false }),
   "assistant-ui-after": dynamic(() => import("./chats/assistant-ui-after-chat"), { ssr: false }),
   "deep-agents": dynamic(() => import("./chats/deep-agents-chat"), { ssr: false }),
+  "deep-agents-our-text": dynamic(() => import("./chats/deep-agents-chat"), { ssr: false }), // the text is in the route
 };
 
 /** A connection that waits says only that it is still open. */

@@ -7,6 +7,23 @@ import { closedText, readBody, requestText, responseText } from "./http.ts";
 import { record } from "./records.ts";
 import { askScript } from "./scripted-model.ts";
 
+/** When seven windows ask at the same moment, the provider often refuses one of them (429). With five it never did, so the others wait. */
+const MAX_OPEN = 5;
+let open = 0;
+const waiting: (() => void)[] = [];
+
+async function takePlace() {
+  if (open < MAX_OPEN) open++;
+  else await new Promise<void>((go) => waiting.push(go));
+}
+
+/** The next one in the line gets the place, so the number does not change. */
+function leavePlace() {
+  const next = waiting.shift();
+  if (next) next();
+  else open--;
+}
+
 export async function answerAsModel(chatId: string, req: IncomingMessage, res: ServerResponse) {
   const body = (await readBody(req)).toString();
   const request: ChatRequest = JSON.parse(body);
@@ -21,6 +38,7 @@ export async function answerAsModel(chatId: string, req: IncomingMessage, res: S
   let whole = "";
   // The client of Deep Agents hangs up as soon as it has read the end, before the provider does. That is not a break.
   res.on("close", () => !/^data: \[DONE\]/m.test(whole) && caller.abort());
+  await takePlace();
   try {
     const answer = await (model === "scripted" ? askScript(request) : askGlm(model, request, caller.signal));
     res.writeHead(answer.status, { "content-type": answer.headers.get("content-type") ?? "text/plain" });
@@ -42,6 +60,7 @@ export async function answerAsModel(chatId: string, req: IncomingMessage, res: S
     log(chatId, "model", caller.signal.aborted ? closedText(req, req.url ?? "") : String(error));
     res.destroy();
   } finally {
+    leavePlace();
     changeChat(chatId, { isModelWorking: false });
   }
 }

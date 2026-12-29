@@ -3,13 +3,13 @@ import { FetchStreamTransport, useStream } from "@langchain/langgraph-sdk/react"
 import type { DeepAgent } from "deepagents";
 import { useEffect, useImperativeHandle, useRef, useState } from "react";
 import { useLastText } from "@/hooks/use-last-text";
-import { chatUrl } from "@/lib/stand";
+import { routeUrl } from "@/lib/stand";
 import { Bubble, CallCard } from "../chat-messages";
 import type { ChatProps } from "./chat-handle";
 
 /** Deep Agents has no UI of its own. This is a plain chat on its React hook. */
 export default function DeepAgentsChat({ chatId, ref, onStateChange, onStatusChange }: ChatProps) {
-  const [transport] = useState(() => new FetchStreamTransport({ apiUrl: chatUrl(chatId, `/page/api/deep-agents/${chatId}`) }));
+  const [transport] = useState(() => new FetchStreamTransport({ apiUrl: routeUrl(chatId, "/deep-agents") }));
   const { messages, toolCalls, error, isLoading, submit, stop } = useStream<DeepAgent>({ transport });
   const boxRef = useRef<HTMLDivElement>(null);
   useLastText(boxRef, "[data-status]", onStatusChange);

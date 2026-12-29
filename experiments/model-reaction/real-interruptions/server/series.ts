@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { readToolGroups } from "../lib/read-cases.ts";
-import type { LibraryId } from "../lib/libraries.ts";
+import { libraryOf, type LibraryId } from "../lib/libraries.ts";
 import type { FirstStep, NewSeries, Series, SeriesChat, SeriesResults } from "../lib/series.ts";
 import type { ToolGroup } from "../lib/tool-groups.ts";
 import { type ChatRequest, isWhole, readCalls, readWords } from "./chat-completions.ts";
@@ -12,7 +12,7 @@ import { type ChatRecord, readAllSettings, readChats, readSettings, saveNewSerie
 const groups = readToolGroups();
 
 /** After a break this library can leave the model out: that is a finding. In another window it is a failure of the stand. */
-const CAN_SKIP_MODEL: LibraryId = "copilotkit";
+const CAN_SKIP_MODEL: LibraryId[] = ["copilotkit", "copilotkit-our-text"];
 
 const readNear = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 
@@ -48,7 +48,7 @@ function readChat({ chatId, lines }: ChatRecord): SeriesChat | undefined {
   const requests = after.filter((line) => line.request && asksAbout(line.request, next?.sent?.text ?? ""));
   const answer = findAnswers(after, requests)[0];
   const { how, model, situation } = first.sent;
-  const library = chatId.split(".")[1] as LibraryId;
+  const library = libraryOf(chatId);
   const modelRead = requests[0]?.request && readResult(requests[0].request, group.action.name);
   const isDone = before.some((line) => line.done?.name === group.action.name);
   const isTested = how === "none" ? isDone : before.some((line) => line.broken);
@@ -65,7 +65,7 @@ function readChat({ chatId, lines }: ChatRecord): SeriesChat | undefined {
     if (!isEnded) return "unfinished";
     const calls = before.flatMap(({ status, answer = "" }) => (status === 200 ? readCalls(answer) : []));
     if (hasAnswer(before) && !calls.some(({ name }) => name === group!.action.name)) return "no-call";
-    return isTested && requests.length === 0 && (!isPlanned || library === CAN_SKIP_MODEL) ? "not-asked" : "failed";
+    return isTested && requests.length === 0 && (!isPlanned || CAN_SKIP_MODEL.includes(library)) ? "not-asked" : "failed";
   }
 
   const timesDone = (part: ChatRecord["lines"]) => part.filter((line) => line.done?.name === group.action.name).length;

@@ -11,11 +11,11 @@ import {
 } from "@assistant-ui/react";
 import { useEffect, useImperativeHandle, useRef } from "react";
 import { useLastText } from "@/hooks/use-last-text";
-import { chatUrl } from "@/lib/stand";
+import { routeUrl } from "@/lib/stand";
 import { Bubble, CallCard } from "../chat-messages";
 import type { ChatProps } from "./chat-handle";
 
-export const chatApi = (chatId: string) => chatUrl(chatId, `/page/api/assistant-ui/${chatId}`);
+export const chatApi = (chatId: string) => routeUrl(chatId, "/assistant-ui");
 
 /** The same chat for both versions of assistant-ui. The version is in the runtime. */
 export function AssistantUiChat({ runtime, ...props }: ChatProps & { runtime: AssistantRuntime }) {

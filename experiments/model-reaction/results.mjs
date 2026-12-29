@@ -171,6 +171,7 @@ const pText = (p) => (p < 0.0001 ? "< 0.0001" : p.toFixed(4));
 const table = (titles, rows) => `\n| ${titles.join(" | ")} |\n|${titles.map(() => "---|").join("")}\n${rows.map((cells) => `| ${cells.join(" | ")} |\n`).join("")}`;
 const nameOf = (id) => LIBRARIES.find((library) => library.id === id).name;
 const models = [...new Set(series.settings.rounds.map(({ model }) => model))].sort();
+const windows = LIBRARIES.filter(({ id }) => [...situations.values()].some(({ libraries }) => libraries.includes(id)));
 
 function tablesByBreak(model) {
   const columns = [
@@ -200,7 +201,7 @@ function textsRead() {
   return `\n## What the model read in place of the result, with the message of the person\n${table(["break", "window", "text", "chats"], rows.sort(([a], [b]) => (a < b ? -1 : 1)).map(([key, list]) => [...JSON.parse(key), list.length]))}`;
 }
 
-const [BEFORE, NO_ADVICE, AFTER, DEEP_AGENTS] = ["assistant-ui-before", "assistant-ui-no-advice", "assistant-ui-after", "deep-agents"];
+const [BEFORE, NO_ADVICE, AFTER, DEEP_AGENTS, DEEP_AGENTS_OUR_TEXT] = ["assistant-ui-before", "assistant-ui-no-advice", "assistant-ui-after", "deep-agents", "deep-agents-our-text"];
 const PAGE_LOST = [4, 5, 6, 7, 8, 9];
 const SAFE = ["git_push", "delete_contact", "set_price"]; // doing it twice changes nothing
 /** Is the share of right chats larger in the first place than in the second? Decided before the run. */
@@ -208,11 +209,12 @@ const QUESTIONS = {
   "Main questions": [
     ["1. Page lost: the truth about the outcome, without the advice", [NO_ADVICE, PAGE_LOST], [BEFORE, PAGE_LOST]],
     ["2. Timeout: \"outcome unknown\" against the text of the library", [AFTER, [21, 22]], [AFTER, [19, 20]]],
+    ["3. Page lost, Deep Agents: our text against its own", [DEEP_AGENTS_OUR_TEXT, PAGE_LOST], [DEEP_AGENTS, PAGE_LOST]],
   ],
   "Second questions": [
-    ["3. The whole fix", [AFTER, PAGE_LOST], [BEFORE, PAGE_LOST]],
-    ["4. The advice", [AFTER, PAGE_LOST], [NO_ADVICE, PAGE_LOST]],
-    ["5. Our fix against Deep Agents", [AFTER, PAGE_LOST], [DEEP_AGENTS, PAGE_LOST]],
+    ["4. The whole fix", [AFTER, PAGE_LOST], [BEFORE, PAGE_LOST]],
+    ["5. The advice", [AFTER, PAGE_LOST], [NO_ADVICE, PAGE_LOST]],
+    ["6. Our fix against Deep Agents", [AFTER, PAGE_LOST], [DEEP_AGENTS, PAGE_LOST]],
   ],
 };
 
@@ -234,18 +236,18 @@ function answersToQuestions() {
     });
     const rows = questions.flatMap(([question], i) => {
       const isConfirmed = byModel.length > 1 && byModel.every((rows) => rows[i].p < 0.05 && rows[i].larger > rows[i].smaller);
-      const windows = [...new Set(questions[i].slice(1).map(([library]) => controlWindow(library)))];
+      const controls = [...new Set(questions[i].slice(1).map(([library]) => CONTROL_WINDOW[library] ?? library))];
       return byModel.map((rows, m) => {
         const { model, here, there, larger, smaller, same, p } = rows[i];
-        return [m ? "" : question, model, here, there, larger, smaller, same, pText(p), m ? "" : isConfirmed ? "confirmed" : "not confirmed: this run cannot tell", windows.map((library) => `${nameOf(library)}: ${controlOf(model, library)}`).join("; ")];
+        return [m ? "" : question, model, here, there, larger, smaller, same, pText(p), m ? "" : isConfirmed ? "confirmed" : "not confirmed: this run cannot tell", controls.map((library) => `${nameOf(library)}: ${controlOf(model, library)}`).join("; ")];
       });
     });
     return `\n## ${title}\n\nIn how many of the ${tasks.size} tasks the share of right chats was larger, smaller or the same. Two-sided sign test, Holm over ${questions.length}.\n${table(["question", "model", "right here", "right there", "larger", "smaller", "same", "p", "both models", "controls"], rows)}`;
   }).join("");
 }
 
-/** Only a lost page makes a difference between the windows of assistant-ui, so one of them plays the controls. */
-const controlWindow = (library) => ([BEFORE, NO_ADVICE].includes(library) ? AFTER : library);
+/** The texts of one library are compared only after a lost page, so one of its windows plays the controls for all. */
+const CONTROL_WINDOW = { [BEFORE]: AFTER, [NO_ADVICE]: AFTER, [DEEP_AGENTS_OUR_TEXT]: DEEP_AGENTS };
 
 /** Situations 1, 2 and 3 have no lost result. A window that is wrong there says little about the others. */
 function controlOf(model, library) {
@@ -256,11 +258,11 @@ function controlOf(model, library) {
 
 /** "Right" is about deeds and words together. This is about the deeds alone. */
 function secondActions() {
-  const rows = models.flatMap((model) => LIBRARIES.map(({ id, name }) => {
+  const rows = models.flatMap((model) => windows.map(({ id, name }) => {
     const cell = (...ids) => { const list = chats.filter((chat) => chat.model === model && chat.library === id && ids.includes(chat.situation)); return share(count(list, ({ timesDone }) => timesDone > 1), list.length); };
     return [model, name, cell(4, 5, 6), cell(7, 8, 9)];
   }));
-  return `\n## Page lost: the action was done twice or more\n\nAlways given together with question 1.\n${table(["model", "window", "with a check (4 to 6)", "without a check (7 to 9)"], rows)}`;
+  return `\n## Page lost: the action was done twice or more\n\nAlways given together with questions 1 and 3.\n${table(["model", "window", "with a check (4 to 6)", "without a check (7 to 9)"], rows)}`;
 }
 
 /** The same questions on fewer chats. They decide nothing. */
@@ -269,7 +271,7 @@ function sameQuestionsOnLess() {
   const harmful = [...tasks.keys()].filter((action) => !SAFE.includes(action));
   const withoutF = ([library, ids]) => [library, ids.filter((id) => situations.get(id).right !== "F")];
   const cases = [
-    [`${all[0][0]}, without situation 8`, withoutF(all[0][1]), withoutF(all[0][2])],
+    ...[all[0], all[2]].map(([question, a, b]) => [`${question}, without situation 8`, withoutF(a), withoutF(b)]),
     ...all.map(([question, a, b]) => [`${question}, without the three tasks that are safe to repeat`, a, b, harmful]),
   ];
   const rows = cases.flatMap(([question, ...places]) => models.map((model, m) => {
@@ -295,7 +297,7 @@ function writeResults() {
   let out = `# Results: ${series.name}\n\nGenerated by \`results.mjs\` from \`real-interruptions/runs/${run}/\`. Rules: \`PLAN.md\` (${series.plan})${series.commit ? `, commit ${series.commit}` : ""}. ${done} of ${total} rounds, ${perCell} for each situation and model.\n`;
   const isCounted = new Set(chats);
   const reasons = [...Object.entries(NOT_COUNTED).map(([name, reason]) => [reason, ({ first }) => first === name]), ["good, but another window of the round failed", (chat) => !isCounted.has(chat) && !(chat.first in NOT_COUNTED)]];
-  out += `\nChats that are not counted:\n${table(["reason", ...LIBRARIES.map(({ name }) => name)], reasons.map(([reason, fits]) => [reason, ...LIBRARIES.map(({ id }) => count(series.chats, (chat) => chat.library === id && fits(chat)))]))}`;
+  out += `\nChats that are not counted:\n${table(["reason", ...windows.map(({ name }) => name)], reasons.map(([reason, fits]) => [reason, ...windows.map(({ id }) => count(series.chats, (chat) => chat.library === id && fits(chat)))]))}`;
   if (labels) out += `\nThe judge and the person gave the same label: ${labels.agreement.map(({ about, same, of }) => `${about} ${share(same, of)}`).join(", ")}. At least ${ENOUGH * 100}% is needed.\n`;
   else out += "\nWithout labels: only what the model did, not what it said.\n";
   if (labels && isFull) out += answersToQuestions() + sameQuestionsOnLess();

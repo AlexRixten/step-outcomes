@@ -2,12 +2,12 @@ import "@copilotkit/react-core/v2/styles.css";
 import { CopilotChatMessageView, CopilotKitProvider, useAgent, useCopilotKit, useDefaultRenderTool } from "@copilotkit/react-core/v2";
 import { useEffect, useImperativeHandle, useRef } from "react";
 import { useLastText } from "@/hooks/use-last-text";
-import { chatUrl } from "@/lib/stand";
+import { routeUrl } from "@/lib/stand";
 import type { ChatProps } from "./chat-handle";
 
 export default function CopilotKitChat(props: ChatProps) {
   return (
-    <CopilotKitProvider runtimeUrl={chatUrl(props.chatId, `/page/api/copilotkit/${props.chatId}`)} enableInspector={false}>
+    <CopilotKitProvider runtimeUrl={routeUrl(props.chatId, "/copilotkit")} enableInspector={false}>
       <Chat {...props} />
     </CopilotKitProvider>
   );

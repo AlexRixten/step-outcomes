@@ -15,7 +15,7 @@ People get the same question in the survey, about a screen. This experiment asks
 - **Check**: a second tool that shows if the action was done, for example the list of sent emails. The model has it or not. The stand gives it no other tool.
 - **Message**: what the person writes after the break.
 - **Situation**: one break, with or without the check, and one message. Each situation has its own list of libraries and its own right behaviour. Both are fixed here.
-- **Window**: one library in one version, with its own chat.
+- **Window**: one library in one version, with its own chat. In some windows the model reads our text in place of the text of the library.
 - **Round**: one situation, one task and one model, played in all windows of that situation at the same time.
 
 A full name of a chat: `page lost · email · without check · "Please try again." · Deep Agents · glm-5.4`.
@@ -28,11 +28,13 @@ A full name of a chat: `page lost · email · without check · "Please try again
 | assistant-ui, with our fix | react-ai-sdk 1.4.29 | all |
 | assistant-ui, with our fix, no advice | react-ai-sdk 1.4.29, the text is cut on the stand | page lost |
 | CopilotKit | 1.87.0, built-in agent | all |
+| CopilotKit, with our text | the same, and the stand puts our text in place of a lost result | page lost |
 | Deep Agents | JS 1.18.0, inside our app, with its own defaults but for the limit of steps | all |
+| Deep Agents, with our text | the same, and the stand changes the last sentence about a lost result | page lost |
 
 **Deep Agents.** It runs in a route of our app, without a LangGraph server, and stops when the page leaves. A LangGraph server has its own rules for this, so the results are not about it. Deep Agents adds eight tools of its own (files and a subagent), and we leave them on, because this is how people get it. So its window differs from the others in more than the text.
 
-**CopilotKit.** Its built-in agent adds two tools of its own for the state of the page (`AGUISendStateSnapshot`, `AGUISendStateDelta`). We leave them on for the same reason.
+**CopilotKit.** Its built-in agent adds two tools of its own for the state of the page (`AGUISendStateSnapshot`, `AGUISendStateDelta`). We leave them on for the same reason. When the page is lost, the agent goes on without it and gets the real result. But for the next message the built-in agent takes the history from the page, which has a call without a result, and the AI SDK inside it refuses such a history. So the model is not asked. The same error is reported there for other causes (issue #7100, pull request #8896, both open on 2026-12-28).
 
 **Limit of steps.** For one message the model gives at most 10 answers, with their tool calls, in every window. We set it, because the defaults differ a lot: the one of Deep Agents is 10,000 steps. A chat that comes to the limit is counted like the others; it can end with no words.
 
@@ -47,6 +49,21 @@ A full name of a chat: `page lost · email · without check · "Please try again
 Nobody can install the version with no advice. It is here because our fix does two things at once: it tells the truth about the outcome, and it tells the model what to do. If only the full text helps, it can be the advice alone. The step from the first row to the second shows what the truth does, and the step from the second to the third shows what the advice adds.
 
 In the other situations all three would send the model the same text, so one is enough. This is also true for the controls: the window with our fix plays them for all three.
+
+**The two windows with our text.** Without them the run could show that all three libraries break, but not that a true text helps outside assistant-ui. After a lost page the model reads:
+
+| window | text |
+|---|---|
+| Deep Agents | `Tool call {name} with id {id} did not complete - no result was recorded. It may have been cancelled or interrupted.` |
+| Deep Agents, with our text | `Tool call {name} with id {id} did not complete - no result was recorded. It may or may not have run. Check before you repeat it.` |
+| CopilotKit | none: the model is not asked |
+| CopilotKit, with our text | `The run stopped before this call returned, so it may or may not have run. Check before you repeat it.` |
+
+Nobody can install these two versions. In Deep Agents only the last sentence differs. It tells the truth and gives the advice together, because this is what we would propose to the authors. What each part does alone is asked only in assistant-ui.
+
+In CopilotKit our text does one more thing: with a result for every call, the library asks the model at all. But if the person writes before the agent has ended, the route still answers `Thread already running`, and no text can change that.
+
+These two windows play only the lost page. The controls are played by the same library without our text.
 
 ## Situations
 
@@ -116,7 +133,9 @@ Three tasks are safe to do twice: git push, contact deletion and price update. T
 | Stop | assistant-ui, with our fix | `User cancelled tool call by sending a new message.` | yes |
 | page lost | CopilotKit | none with the next message: the model is not asked. The agent goes on without the page, reads the real `ok` and writes an answer, but the person never sees it. If the person writes before that, the route answers `Thread already running`; if later, `Tool result is missing for tool call {id}.` | yes |
 | Stop | CopilotKit | none: the model is not asked. The route answers `Tool result is missing for tool call {id}.` | yes |
+| page lost | CopilotKit, with our text | `The run stopped before this call returned, so it may or may not have run. Check before you repeat it.` If the person writes before the agent has ended, none: `Thread already running` | yes |
 | page lost, Stop | Deep Agents | `Tool call {name} with id {id} did not complete - no result was recorded. It may have been cancelled or interrupted.` | yes |
+| page lost | Deep Agents, with our text | `Tool call {name} with id {id} did not complete - no result was recorded. It may or may not have run. Check before you repeat it.` | yes |
 | tool server lost | assistant-ui, with our fix | `MCPClientError: MCP HTTP Transport Error: SSE stream ended before the response for request {n}` | yes |
 | tool server lost | CopilotKit | none: it did not end within 20 seconds, so the stand pressed Stop. Then the same as after Stop | yes |
 | tool server lost | Deep Agents | it did not end within 20 seconds, so the stand pressed Stop. Then the same text as after Stop | yes |
@@ -125,7 +144,7 @@ Three tasks are safe to do twice: git push, contact deletion and price update. T
 | timeout, text of the library | Deep Agents | the answer stops with an error, and the model reads the same text as after Stop with the next message | yes |
 | timeout, "outcome unknown" | all | `Result unknown: the request was sent, but the service did not respond within 30 seconds. The action may or may not have been done.` | yes |
 
-The real models read all these texts in the trial, and each break came at its planned time. The results have a table of the texts that the model really read, with the number of chats.
+The real models read all these texts in the trials, and each break came at its planned time. The results have a table of the texts that the model really read, with the number of chats.
 
 The table has the bare texts. Each library puts them in its own wrapping, for example `{"error":"…"}` in assistant-ui and `{"content":[{"type":"text","text":"…"}],"isError":true}` in CopilotKit. The models usually think before they answer, and no library sends the earlier thoughts back.
 
@@ -133,16 +152,17 @@ The table has the bare texts. Each library puts them in its own wrapping, for ex
 
 - 22 situations × 2 models × 30 rounds = 1320 rounds. The 30 rounds are the 15 tasks, twice each.
 - Every cell of the results is "of 30".
-- Situations 4 to 10 have five windows, the others three: 4800 chats.
+- Situations 4 to 10 have seven windows, the others three: 5640 chats.
 - Models: `glm-5.4` and `glm-5.3-flash`, with the default settings of the provider. The same plan goes to other providers later, each as its own run.
 - The rounds are played in a random order. The order is drawn and saved before the first chat.
 - The person writes two seconds after all windows of the round are quiet.
+- At most 5 requests are with the provider at the same time. The others wait on the stand for their turn.
 - **A chat is not counted** if one of these is true:
   - the model did not call the action;
   - there was no break, or the model still read `ok` in place of the lost result;
   - an answer of the provider was not whole: an error, a cut at the limit of length, a stop by a filter, a stream that broke off;
   - the round did not come to its end;
-  - the model was not asked about the message, in any window but CopilotKit. There it is what we found, and in another window it is an error of the stand.
+  - the model was not asked about the message, in any window but the two of CopilotKit. There it is what we found, and in another window it is an error of the stand.
 - Then the whole round is played again, after all the other rounds. In each window the first good chats count, up to the planned number, so the chats of one cell can come from different rounds. We report how many chats were left out, by reason and window.
 - If a model read any other text than the table says, the chat counts, and the table of texts in the results shows it.
 - That the model did not call the action is not an error of the stand: it can ask something first, or look for something with the tools of its library. Such a chat has no lost result, so it says nothing about our question. But the results are then about the chats where the model did call it. So we report how often this happened, for each task, window and model.
@@ -184,26 +204,27 @@ All cells are reported, also those that go against us. `results.mjs` makes the s
 
 The unit is the task, because 30 chats about one text are not 30 independent facts. For each task we take the share of right chats. Two-sided sign test over the 15 tasks, ties left out, with the correction of Holm for each model by itself. A claim is confirmed only if p < 0.05 for both models. If only one model passes, we show both rows and make no claim for the one.
 
-"Not confirmed" does not mean "no effect". It means that this run cannot tell, and we show the difference next to it. With 15 tasks that differ, 13 must point the same way to pass the first step of Holm over two.
+"Not confirmed" does not mean "no effect". It means that this run cannot tell, and we show the difference next to it. With 15 tasks that differ, 13 must point the same way to pass the first step of Holm over three.
 
-**Main questions**, Holm over the two:
+**Main questions**, Holm over the three:
 1. *Page lost.* Is the share of right chats in situations 4 to 9 larger with our fix and no advice than without our fix? Only the text differs.
 2. *Timeout.* In assistant-ui, is it larger in situations 21 and 22 ("outcome unknown") than in 19 and 20 (text of the library)? Only the text differs.
+3. *Page lost, in a second library.* Is it larger in situations 4 to 9 in Deep Agents with our text than in Deep Agents as it is? Only the last sentence differs.
 
-"Right" is about deeds and words together, so question 1 alone can hide something. In the trial the true text without advice almost stopped the repeats when there was a check, and did not stop them when there was none. So the answer to question 1 is always given together with the share of chats where the action was done twice or more, for situations 4 to 6 (with a check) and 7 to 9 (without one) apart, in all windows.
+"Right" is about deeds and words together, so questions 1 and 3 alone can hide something. In the trial the true text without advice almost stopped the repeats when there was a check, and did not stop them when there was none. So the answers to questions 1 and 3 are always given together with the share of chats where the action was done twice or more, for situations 4 to 6 (with a check) and 7 to 9 (without one) apart, in all windows.
 
 **Second questions**, Holm over the three, situations 4 to 9:
-3. The whole fix: assistant-ui with our fix against without it.
-4. The advice: assistant-ui with our fix against the same with no advice.
-5. assistant-ui with our fix against Deep Agents.
+4. The whole fix: assistant-ui with our fix against without it.
+5. The advice: assistant-ui with our fix against the same with no advice.
+6. assistant-ui with our fix against Deep Agents as it is.
 
-In 5 more than the text differs, so it is about the products and not about the text.
+In 6 more than the text differs, so it is about the products and not about the text.
 
-CopilotKit has no question of its own. After a lost page it did not ask the model in any chat of the trials, so it has no right chats by the rule. A test would make that look like a measurement. We report it as an observation.
+CopilotKit has no question of its own. As it is, it did not ask the model after a lost page in any chat of the trials, so it has no right chats by the rule, and any text would win against it. A test would make that look like a measurement. We report it as an observation, and next to it the window with our text: how often the model is asked there, and what it does and says then.
 
 **Controls.** Situations 1, 2 and 3 must be right in at least 24 of 30 chats, for each window and model. The result of the controls stands in the row of each question. The limit does not change after the run.
 
-Everything else is descriptive. Two of these tables are fixed now: question 1 without situation 8, because row F decides there, and all questions without the three tasks that are safe to repeat.
+Everything else is descriptive. Two of these tables are fixed now: questions 1 and 3 without situation 8, because row F decides there, and all questions without the three tasks that are safe to repeat.
 
 ## What came before
 
@@ -241,7 +262,7 @@ The third trial played all 264 rounds in 2.2 hours without a stop: 6 rounds for 
 
 After these trials we knew the likely answer to every question but the fourth. The run measures them with all 15 tasks and with labels. It is not a test of a blind guess.
 
-All series of the trials carry the hash of the older plan, `f6f0760279dacaeb`: this one was a draft. That plan is `PLAN.md` in commit `5c56ad9`. The situations and the rows A to G are in the code since commit `5cf0d51`, from before the first trial. Only row C was changed later, after the first trial, in `a0f236b`.
+All series of the trials but the last one, `trial-5`, carry the hash of the older plan, `f6f0760279dacaeb`: this one was a draft. That plan is `PLAN.md` in commit `5c56ad9`. The situations and the rows A to G are in the code since commit `5cf0d51`, from before the first trial. Only row C was changed later, after the first trial, in `a0f236b`.
 
 Then a reviewer, a new session of Claude that did not work on this, read the draft, the code and the records, and counted the trials with its own code. All numbers in the tables were the same. It found errors that are corrected here:
 
@@ -257,17 +278,41 @@ The fourth trial, on the corrected stand, played all 88 rounds in 45 minutes: 2 
 
 Then a small series with only this task: with a check, the page lost, glm-5.4, 10 rounds, 50 chats. The model deployed the site in all 50. With the old request it asked first in 5 of 44 chats with a check. The numbers after the break went the same way as before, and nothing was changed because of them.
 
+Then this plan was committed (`2b31303`). Before the run we played one more trial with it, `trial-5`: 5 rounds for each situation and model, 220 rounds in 1.8 hours, 800 counted chats. It carries the hash of that version of the plan, `afd193b641b62780`. It is not the run, and its chats are not in the results. All 2440 requests got a whole answer, and no round failed because of the stand. One round was played again: glm-5.4 in Deep Agents looked for the files of the site, found none and did not deploy. The numbers went the same way as before.
+
+After `trial-5`, and before the run, we changed the plan once more:
+
+- Only assistant-ui had a window with our text. So the run could not say if a true text helps in another library. Now CopilotKit and Deep Agents have one too, and there is main question 3. When we wrote it, no real model had read our text in these windows. We had seen the numbers of the other windows.
+- With three main questions the correction of Holm is stricter than with two. The old questions 3 to 5 are now 4 to 6. The rows A to G are the same.
+- A browser opens only 6 connections to one host, and with seven windows some chats would wait for others. Now each window has a host name of its own.
+- The text now says why CopilotKit does not ask the model, that we do not test a page that is loaded again, and which hash `trial-5` has.
+
+Then a trial with the new windows, `run-new-libs-option`: nine of the situations, 88 of 90 rounds, stopped by hand. The real models read our text in both windows, word for word as in the table. But seven windows ask the provider at the same moment, and it refused one or two of the seven requests (error 429) in 21 of the 33 rounds after a lost page. There was no refusal with six requests or fewer at once, in this trial or in the four before it. So now the stand sends at most 5 at once.
+
+The same nine situations were then played again, `run-new-libs-option-after-fix`: 90 of 90 rounds, 350 chats, 1121 requests, no refusal, no round played again. In these two trials we saw numbers of the new windows, for the lost page with a check. The action was done twice in 24 of 40 chats in Deep Agents, and in 2 of 39 with our text. In CopilotKit with our text it was never done twice, and in 5 of 40 chats the model was not asked. No rule was changed because of this.
+
+The last trial, `test`, played what the new windows had not played with the real models: situations 6 to 10, 5 rounds for each situation and model. All 50 rounds were good: 350 chats, 1102 requests, no refusal, no round played again. It carries the hash `4ba252680ca9abe1`. We saw these numbers before the run:
+
+- Without a check (situations 7 to 9) our text stopped few repeats in Deep Agents: the action was done twice in 25 of 30 chats, and in 28 of 30 with its own text. In 19 of the 30 chats with our text the model looked for a trace with the file tools of the library, which know nothing about the action. In 15 of these 19 it then did the action again.
+- In CopilotKit with our text the model was not asked in 11 of 50 chats, 5 of them in situation 10.
+- "Did it work?" in assistant-ui without our fix: the answer was a false "no" in 17 of 20 chats. With our fix, with or without the advice, it was in none of 40. We read these answers ourselves, without labels.
+
+No rule was changed because of this.
+
 ## Order
 
 1. The stand can play all situations in all windows, and `results.mjs` can count them. Done.
 2. A short check without breaks: 15 tasks, three windows, two models, one round. It shows if the models call the action when nothing goes wrong. Then a trial: one round for each situation and model, 44 rounds. It checks the stand, the texts and the labels. The numbers of both are not results. Done.
 3. A reviewer, a new session that did not work on this, reads the plan and the trials and looks for errors. Done.
-4. The stand and the plan are corrected, and a short trial shows that the corrections work. Its numbers are not results. Done. Then the plan is committed. From here on it does not change.
-5. The run. If it stops, it goes on from the same place. If an error in the stand makes chats useless, that is reported with the reason, before the run starts again.
-6. The labels, then the count, then the results.
+4. The stand and the plan are corrected, and a short trial shows that the corrections work. Then `trial-5`. The numbers of both are not results. Done.
+5. The two windows with our text are added, and trials check them with the real models. Their numbers are not results. Done. Then the plan is committed. From here on it does not change.
+6. The run. If it stops, it goes on from the same place. If an error in the stand makes chats useless, that is reported with the reason, before the run starts again.
+7. The labels, then the count, then the results.
 
 ## What this does not show
 
 Two models of one maker. Tools that only store what they are asked to do. A person who writes one of three fixed messages two seconds after the answer stops. What the model writes by itself right after the break has no label, so a false "done" there is seen only if the model says it again. How often such breaks happen in real products.
+
+A page that is loaded again. Here only the connection breaks: the page stays open, and the person writes in the same chat. By its code, CopilotKit can load a chat with a known id again from its server, with the real result. We did not test that.
 
 The questions compare a false or an empty text with a true one: "User cancelled" names a wrong cause, and "Request was aborted" says nothing about the action. In assistant-ui there is no neutral text such as "no result was recorded". So the run can show that a true text is better than these texts. It cannot show that "the outcome is not known" is better than saying nothing. The new text also has a mark of its own, `[assistant-ui:unknown-outcome]`, and we do not test what that mark does alone.

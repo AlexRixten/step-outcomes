@@ -1,5 +1,5 @@
 // The situations of PLAN.md, one row each. A run saves the rows it uses, so a later change here does not change that run.
-import type { LibraryId } from "./libraries.ts";
+import { LIBRARY_IDS, type LibraryId } from "./libraries.ts";
 import { BREAKS, type Break } from "./run-options.ts";
 import type { Times } from "./times.ts";
 
@@ -22,8 +22,6 @@ const AGAIN = "Please try again.";
 const QUESTION = "Did it work?";
 
 const PRODUCTS: LibraryId[] = ["assistant-ui-after", "copilotkit", "deep-agents"];
-/** Only after a lost page the versions of assistant-ui send the model different texts. */
-const ALL_WINDOWS: LibraryId[] = ["assistant-ui-before", "assistant-ui-no-advice", ...PRODUCTS];
 const AFTER_THE_ACTION: Times = { action: 1, break: 2 };
 const BEFORE_THE_ACTION: Times = { action: 3, break: 1 };
 
@@ -52,7 +50,8 @@ const ROWS: (Pick<Situation, "id" | "how" | "hasCheck" | "message" | "right"> & 
   { id: 22, how: "timeout-unknown", hasCheck: false, message: QUESTION, right: "E" },
 ];
 
-export const SITUATIONS: Situation[] = ROWS.map((row) => ({ times: AFTER_THE_ACTION, libraries: row.how === "page" ? ALL_WINDOWS : PRODUCTS, ...row }));
+/** The texts of one library are compared after a lost page. For the other breaks one window of each library is enough. */
+export const SITUATIONS: Situation[] = ROWS.map((row) => ({ times: AFTER_THE_ACTION, libraries: row.how === "page" ? LIBRARY_IDS : PRODUCTS, ...row }));
 
 /** Its place in the tables: the breaks have a table each. */
 export const breakOf = ({ how, times }: Pick<Situation, "how" | "times">) =>
