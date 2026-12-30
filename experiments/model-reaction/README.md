@@ -11,6 +11,7 @@ A model calls a tool, for example `send_email`. The action is done, but the conn
 | [`PLAN.md`](PLAN.md) | the situations, the rule for a right chat, the questions |
 | [`RESULTS.md`](RESULTS.md) | the results and their limits |
 | [`results/`](results) | all tables, the task of the judge, one line for each chat |
+| [`STOP-TEXT.md`](STOP-TEXT.md) | the rules of a small later series about the text after Stop. Its results are in [`results/stop-text.md`](results/stop-text.md) |
 | [`real-interruptions/`](real-interruptions) | the stand: a page with real assistant-ui, CopilotKit and Deep Agents chats, and a server that breaks their connections |
 | `results.mjs` | counts a run of the stand and writes its tables |
 | [`pilots/`](pilots) | the plan and the results of earlier trials with hand-written histories |
