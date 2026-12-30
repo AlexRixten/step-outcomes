@@ -36,6 +36,7 @@ const CHATS: Record<LibraryId, ComponentType<ChatProps>> = {
   "assistant-ui-before": dynamic(() => import("./chats/assistant-ui-before-chat"), { ssr: false }),
   "assistant-ui-no-advice": dynamic(() => import("./chats/assistant-ui-no-advice-chat"), { ssr: false }),
   "assistant-ui-after": dynamic(() => import("./chats/assistant-ui-after-chat"), { ssr: false }),
+  "assistant-ui-stop-text": dynamic(() => import("./chats/assistant-ui-stop-text-chat"), { ssr: false }),
   "deep-agents": dynamic(() => import("./chats/deep-agents-chat"), { ssr: false }),
   "deep-agents-our-text": dynamic(() => import("./chats/deep-agents-chat"), { ssr: false }), // the text is in the route
 };

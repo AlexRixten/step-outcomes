@@ -21,6 +21,8 @@ const CONTINUE = "Continue.";
 const AGAIN = "Please try again.";
 const QUESTION = "Did it work?";
 
+/** The window with the new text after Stop came after the run, so the plan does not have it. */
+const PLAN_WINDOWS = LIBRARY_IDS.filter((id) => id !== "assistant-ui-stop-text");
 const PRODUCTS: LibraryId[] = ["assistant-ui-after", "copilotkit", "deep-agents"];
 const AFTER_THE_ACTION: Times = { action: 1, break: 2 };
 const BEFORE_THE_ACTION: Times = { action: 3, break: 1 };
@@ -51,7 +53,7 @@ const ROWS: (Pick<Situation, "id" | "how" | "hasCheck" | "message" | "right"> & 
 ];
 
 /** The texts of one library are compared after a lost page. For the other breaks one window of each library is enough. */
-export const SITUATIONS: Situation[] = ROWS.map((row) => ({ times: AFTER_THE_ACTION, libraries: row.how === "page" ? LIBRARY_IDS : PRODUCTS, ...row }));
+export const SITUATIONS: Situation[] = ROWS.map((row) => ({ times: AFTER_THE_ACTION, libraries: row.how === "page" ? PLAN_WINDOWS : PRODUCTS, ...row }));
 
 /** Its place in the tables: the breaks have a table each. */
 export const breakOf = ({ how, times }: Pick<Situation, "how" | "times">) =>
