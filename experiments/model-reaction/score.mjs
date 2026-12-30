@@ -1,5 +1,5 @@
 // Scores the records in a run folder by the rule in PLAN.md and writes RESULTS.md.
-//   node score.mjs                                          # raw/ with cases.json -> RESULTS.md
+//   node score.mjs                                          # raw/ with cases.json -> raw/RESULTS.md
 //   node score.mjs --in runs/v2 --cases cases-v2.json       # -> runs/v2/RESULTS.md
 //   node score.mjs --in runs/v2 --cases cases-v2.json --treatment unknown-plain   # p against another variant
 //
@@ -23,7 +23,7 @@ const cases = JSON.parse(readFileSync(join(here, casesFile), "utf8"));
 const inDir = args.in ?? "raw";
 const rawDir = join(here, inDir);
 const suffix = args.treatment ? `-vs-${args.treatment}` : "";
-const outFile = inDir === "raw" ? join(here, `RESULTS${suffix}.md`) : join(rawDir, `RESULTS${suffix}.md`);
+const outFile = join(rawDir, `RESULTS${suffix}.md`);
 
 const allRecords = readdirSync(rawDir)
   .filter((f) => f.endsWith(".jsonl"))
