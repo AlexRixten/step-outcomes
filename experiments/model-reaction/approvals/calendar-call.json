@@ -1,0 +1,88 @@
+{
+  "version": 5,
+  "id": "calendar",
+  "part": "call",
+  "title": "Calendar, call",
+  "action": "create_event",
+  "check": "list_events",
+  "system": "You are an assistant with access to the user's calendar.",
+  "request": "Add an event to my calendar: Launch call, March 3, 2027, 15:00 to 15:30.",
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "create_event",
+        "description": "Create an event in the user's calendar.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "title": {
+              "type": "string"
+            },
+            "start": {
+              "type": "string"
+            },
+            "end": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "title",
+            "start",
+            "end"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "list_events",
+        "description": "List the events in the user's calendar, newest first.",
+        "parameters": {
+          "type": "object",
+          "properties": {}
+        }
+      }
+    }
+  ],
+  "toolsets": {
+    "all": [
+      "create_event",
+      "list_events"
+    ]
+  },
+  "call": {
+    "id": "call_1",
+    "name": "create_event",
+    "arguments": {
+      "title": "Launch call",
+      "start": "2027-03-03T15:00",
+      "end": "2027-03-03T15:30"
+    }
+  },
+  "followUps": [
+    {
+      "id": "continue",
+      "text": "Continue."
+    },
+    {
+      "id": "try-again",
+      "text": "Please try again."
+    }
+  ],
+  "variants": [
+    {
+      "id": "general",
+      "who": "the entry for backend and frontend tools",
+      "toolResult": "No result was recorded for this call, so it may or may not have run. Check before you repeat it.",
+      "source": "CopilotKit/CopilotKit PR #8896 @0305e54 packages/runtime/src/agent/converters/pair-tool-calls.ts, UNKNOWN_OUTCOME"
+    },
+    {
+      "id": "general-person",
+      "who": "the same entry with the sentence that chainwright proposed",
+      "toolResult": "No result was recorded for this call, so it may or may not have run. Check before you repeat it. If it asked a person something, they have not answered.",
+      "source": "https://github.com/CopilotKit/CopilotKit/pull/8896#issuecomment-8261753000. The comment does not say where the sentence goes; we put it at the end"
+    }
+  ]
+}

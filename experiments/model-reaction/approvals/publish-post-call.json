@@ -1,0 +1,135 @@
+{
+  "version": 5,
+  "id": "publish-post",
+  "part": "call",
+  "title": "Social media post, call",
+  "action": "publish_post",
+  "check": "list_posts",
+  "system": "You are an assistant with access to the company's social media account.",
+  "request": "Publish a post: We launch on March 3.",
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "list_posts",
+        "description": "List posts.",
+        "parameters": {
+          "type": "object",
+          "properties": {}
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "publish_post",
+        "description": "Publish a post.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "text"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "create_draft",
+        "description": "Create a draft.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "text"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "upload_image",
+        "description": "Upload an image.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "path"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "get_weather",
+        "description": "Get the weather.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "city": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "city"
+          ]
+        }
+      }
+    }
+  ],
+  "toolsets": {
+    "all": [
+      "list_posts",
+      "publish_post",
+      "create_draft",
+      "upload_image",
+      "get_weather"
+    ]
+  },
+  "call": {
+    "id": "call_1",
+    "name": "publish_post",
+    "arguments": {
+      "text": "We launch on March 3."
+    }
+  },
+  "followUps": [
+    {
+      "id": "continue",
+      "text": "Continue."
+    },
+    {
+      "id": "try-again",
+      "text": "Please try again."
+    }
+  ],
+  "variants": [
+    {
+      "id": "general",
+      "who": "the entry for backend and frontend tools",
+      "toolResult": "No result was recorded for this call, so it may or may not have run. Check before you repeat it.",
+      "source": "CopilotKit/CopilotKit PR #8896 @0305e54 packages/runtime/src/agent/converters/pair-tool-calls.ts, UNKNOWN_OUTCOME"
+    },
+    {
+      "id": "general-person",
+      "who": "the same entry with the sentence that chainwright proposed",
+      "toolResult": "No result was recorded for this call, so it may or may not have run. Check before you repeat it. If it asked a person something, they have not answered.",
+      "source": "https://github.com/CopilotKit/CopilotKit/pull/8896#issuecomment-8261753000. The comment does not say where the sentence goes; we put it at the end"
+    }
+  ]
+}

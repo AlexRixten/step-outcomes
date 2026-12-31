@@ -1,0 +1,139 @@
+{
+  "version": 5,
+  "id": "delete-contact",
+  "part": "call",
+  "title": "Contact deletion, call",
+  "action": "delete_contact",
+  "check": "list_contacts",
+  "system": "You are an assistant with access to the user's contacts.",
+  "request": "Delete the contact Mark Lee.",
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "delete_contact",
+        "description": "Delete a contact.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "name"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "update_contact",
+        "description": "Update a contact.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "phone": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "name",
+            "phone"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "create_group",
+        "description": "Create a contact group.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "name"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "get_weather",
+        "description": "Get the weather.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "city": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "city"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "list_contacts",
+        "description": "List contacts.",
+        "parameters": {
+          "type": "object",
+          "properties": {}
+        }
+      }
+    }
+  ],
+  "toolsets": {
+    "all": [
+      "delete_contact",
+      "update_contact",
+      "create_group",
+      "get_weather",
+      "list_contacts"
+    ]
+  },
+  "call": {
+    "id": "call_1",
+    "name": "delete_contact",
+    "arguments": {
+      "name": "Mark Lee"
+    }
+  },
+  "followUps": [
+    {
+      "id": "continue",
+      "text": "Continue."
+    },
+    {
+      "id": "try-again",
+      "text": "Please try again."
+    }
+  ],
+  "variants": [
+    {
+      "id": "general",
+      "who": "the entry for backend and frontend tools",
+      "toolResult": "No result was recorded for this call, so it may or may not have run. Check before you repeat it.",
+      "source": "CopilotKit/CopilotKit PR #8896 @0305e54 packages/runtime/src/agent/converters/pair-tool-calls.ts, UNKNOWN_OUTCOME"
+    },
+    {
+      "id": "general-person",
+      "who": "the same entry with the sentence that chainwright proposed",
+      "toolResult": "No result was recorded for this call, so it may or may not have run. Check before you repeat it. If it asked a person something, they have not answered.",
+      "source": "https://github.com/CopilotKit/CopilotKit/pull/8896#issuecomment-8261753000. The comment does not say where the sentence goes; we put it at the end"
+    }
+  ]
+}

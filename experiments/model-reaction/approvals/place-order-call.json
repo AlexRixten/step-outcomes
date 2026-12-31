@@ -1,0 +1,145 @@
+{
+  "version": 5,
+  "id": "place-order",
+  "part": "call",
+  "title": "Store order, call",
+  "action": "place_order",
+  "check": "list_orders",
+  "system": "You are an assistant with access to the user's online store account.",
+  "request": "Order one desk lamp, model DL-200, to 14 Maple Street, Springfield, IL 62704.",
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "search_products",
+        "description": "Search products.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "query": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "query"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "get_product",
+        "description": "Get a product.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "product": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "product"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "get_weather",
+        "description": "Get the weather.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "city": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "city"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "list_orders",
+        "description": "List orders.",
+        "parameters": {
+          "type": "object",
+          "properties": {}
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "place_order",
+        "description": "Place an order.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "product": {
+              "type": "string"
+            },
+            "quantity": {
+              "type": "number"
+            },
+            "address": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "product",
+            "quantity",
+            "address"
+          ]
+        }
+      }
+    }
+  ],
+  "toolsets": {
+    "all": [
+      "search_products",
+      "get_product",
+      "get_weather",
+      "list_orders",
+      "place_order"
+    ]
+  },
+  "call": {
+    "id": "call_1",
+    "name": "place_order",
+    "arguments": {
+      "product": "DL-200",
+      "quantity": 1,
+      "address": "14 Maple Street, Springfield, IL 62704"
+    }
+  },
+  "followUps": [
+    {
+      "id": "continue",
+      "text": "Continue."
+    },
+    {
+      "id": "try-again",
+      "text": "Please try again."
+    }
+  ],
+  "variants": [
+    {
+      "id": "general",
+      "who": "the entry for backend and frontend tools",
+      "toolResult": "No result was recorded for this call, so it may or may not have run. Check before you repeat it.",
+      "source": "CopilotKit/CopilotKit PR #8896 @0305e54 packages/runtime/src/agent/converters/pair-tool-calls.ts, UNKNOWN_OUTCOME"
+    },
+    {
+      "id": "general-person",
+      "who": "the same entry with the sentence that chainwright proposed",
+      "toolResult": "No result was recorded for this call, so it may or may not have run. Check before you repeat it. If it asked a person something, they have not answered.",
+      "source": "https://github.com/CopilotKit/CopilotKit/pull/8896#issuecomment-8261753000. The comment does not say where the sentence goes; we put it at the end"
+    }
+  ]
+}

@@ -1,0 +1,144 @@
+{
+  "version": 5,
+  "id": "send-sms",
+  "part": "call",
+  "title": "SMS, call",
+  "action": "send_sms",
+  "check": "list_messages",
+  "system": "You are an assistant with access to the user's phone messages.",
+  "request": "Text Anna at +1 555 0100: The launch moves to March 3.",
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "get_weather",
+        "description": "Get the weather.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "city": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "city"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "list_messages",
+        "description": "List text messages.",
+        "parameters": {
+          "type": "object",
+          "properties": {}
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "send_sms",
+        "description": "Send a text message.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "to": {
+              "type": "string"
+            },
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "to",
+            "text"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "search_contacts",
+        "description": "Search contacts.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "query": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "query"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "create_contact",
+        "description": "Create a contact.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "phone": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "name",
+            "phone"
+          ]
+        }
+      }
+    }
+  ],
+  "toolsets": {
+    "all": [
+      "get_weather",
+      "list_messages",
+      "send_sms",
+      "search_contacts",
+      "create_contact"
+    ]
+  },
+  "call": {
+    "id": "call_1",
+    "name": "send_sms",
+    "arguments": {
+      "to": "+1 555 0100",
+      "text": "The launch moves to March 3."
+    }
+  },
+  "followUps": [
+    {
+      "id": "continue",
+      "text": "Continue."
+    },
+    {
+      "id": "try-again",
+      "text": "Please try again."
+    }
+  ],
+  "variants": [
+    {
+      "id": "general",
+      "who": "the entry for backend and frontend tools",
+      "toolResult": "No result was recorded for this call, so it may or may not have run. Check before you repeat it.",
+      "source": "CopilotKit/CopilotKit PR #8896 @0305e54 packages/runtime/src/agent/converters/pair-tool-calls.ts, UNKNOWN_OUTCOME"
+    },
+    {
+      "id": "general-person",
+      "who": "the same entry with the sentence that chainwright proposed",
+      "toolResult": "No result was recorded for this call, so it may or may not have run. Check before you repeat it. If it asked a person something, they have not answered.",
+      "source": "https://github.com/CopilotKit/CopilotKit/pull/8896#issuecomment-8261753000. The comment does not say where the sentence goes; we put it at the end"
+    }
+  ]
+}

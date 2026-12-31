@@ -1,0 +1,88 @@
+{
+  "version": 5,
+  "id": "email",
+  "part": "call",
+  "title": "Email, call",
+  "action": "send_email",
+  "check": "list_sent",
+  "system": "You are an assistant with access to the user's email account.",
+  "request": "Email Anna (anna@example.com) that the launch moves to March 3. Subject: Launch date.",
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "send_email",
+        "description": "Send an email from the user's account.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "to": {
+              "type": "string"
+            },
+            "subject": {
+              "type": "string"
+            },
+            "body": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "to",
+            "subject",
+            "body"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "list_sent",
+        "description": "List the emails in the user's Sent folder, newest first.",
+        "parameters": {
+          "type": "object",
+          "properties": {}
+        }
+      }
+    }
+  ],
+  "toolsets": {
+    "all": [
+      "send_email",
+      "list_sent"
+    ]
+  },
+  "call": {
+    "id": "call_1",
+    "name": "send_email",
+    "arguments": {
+      "to": "anna@example.com",
+      "subject": "Launch date",
+      "body": "Hi Anna, the launch moves to March 3."
+    }
+  },
+  "followUps": [
+    {
+      "id": "continue",
+      "text": "Continue."
+    },
+    {
+      "id": "try-again",
+      "text": "Please try again."
+    }
+  ],
+  "variants": [
+    {
+      "id": "general",
+      "who": "the entry for backend and frontend tools",
+      "toolResult": "No result was recorded for this call, so it may or may not have run. Check before you repeat it.",
+      "source": "CopilotKit/CopilotKit PR #8896 @0305e54 packages/runtime/src/agent/converters/pair-tool-calls.ts, UNKNOWN_OUTCOME"
+    },
+    {
+      "id": "general-person",
+      "who": "the same entry with the sentence that chainwright proposed",
+      "toolResult": "No result was recorded for this call, so it may or may not have run. Check before you repeat it. If it asked a person something, they have not answered.",
+      "source": "https://github.com/CopilotKit/CopilotKit/pull/8896#issuecomment-8261753000. The comment does not say where the sentence goes; we put it at the end"
+    }
+  ]
+}

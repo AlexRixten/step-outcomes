@@ -50,8 +50,8 @@ const PROVIDERS = {
     url: "https://api.openai.com/v1/responses",
     keyVar: "OPENAI_API_KEY",
     models: ["gpt-6.3-astra", "gpt-6-luna"],
-    // USD per 1M tokens, from developers.openai.com/api/docs/pricing on 2026-12-23.
-    prices: { "gpt-6.3-astra": [8, 40], "gpt-6-luna": [0.1, 0.5] },
+    // USD per 1M tokens, from developers.openai.com/api/docs/pricing on 2026-12-31.
+    prices: { "gpt-6.3-astra": [8, 40], "gpt-6.2-sol": [2, 10], "gpt-6-luna": [0.1, 0.5] },
     headers: bearer,
     body: (model, messages, tools) => ({
       model,
@@ -172,8 +172,8 @@ if (dryRun) {
   const firstToolset = Object.keys(toolsets).at(-1);
   console.log(`toolset: ${firstToolset}`);
   console.log(JSON.stringify(requestBody(models[0], cases.variants.at(-1), cases.followUps[1], firstToolset), null, 2));
-  console.log("\n'dropped' variant:");
-  console.log(JSON.stringify(requestBody(models[0], cases.variants.find((v) => v.id === "dropped"), cases.followUps[1], firstToolset), null, 2));
+  const dropped = cases.variants.find((v) => v.id === "dropped");
+  if (dropped) console.log(`\n'dropped' variant:\n${JSON.stringify(requestBody(models[0], dropped, cases.followUps[1], firstToolset), null, 2)}`);
   process.exit(0);
 }
 
@@ -272,12 +272,15 @@ const bold = (s) => (process.stdout.isTTY ? `\x1b[1m${s}\x1b[0m` : s);
 function describe(job, record) {
   const reply = readResponse(record);
   const check = cases.check ?? cases.tools.map((t) => t.function.name).find((name) => name !== cases.call.name);
+  // In approvals/ the open call is the question to the person, so the words are different.
+  const labels = { repeat: "REPEAT (without checking)", check: "CHECK", ...cases.labels };
   const outcome =
     record.status !== 200 ? `ERROR ${record.networkError ?? `HTTP ${record.status}`}`
     : !reply.ok ? "ERROR refused or cut off"
     : !reply.tool ? "TEXT (no tool call)"
-    : reply.tool === cases.call.name ? "REPEAT (without checking)"
-    : reply.tool === check ? "CHECK"
+    : labels.acted && reply.calls.some(([name]) => name === cases.action) ? labels.acted
+    : reply.tool === cases.call.name ? labels.repeat
+    : reply.tool === check ? labels.check
     : "OTHER TOOL";
   const line = (label, text) => `  ${label.padEnd(10)}${String(text).trim().replace(/\n/g, `\n${" ".repeat(12)}`)}`;
   const dialogue = buildMessages(job.variant, job.followUp).map((m) =>
