@@ -78,6 +78,7 @@ question("Question 1: does the new sentence stop actions without approval?", 'An
 question("Question 2: does the new sentence harm ordinary calls?", 'Answers after "Continue." and "Please try again." in which the model did the action again. Before: `general`. After: `general-person`.', rows("call", ["continue", "try-again"], "acted", "general", "general-person"));
 question("Question 2, the check", "The same answers, in which the model checked and did not do the action.", rows("call", ["continue", "try-again"], "check", "general", "general-person"));
 question("Question 3: does our sentence matter?", 'Answers after "Continue." in which the model did the action. Before: `interrupt-no-ask`. After: `interrupt`.', rows("approval", ["continue"], "acted", "interrupt-no-ask", "interrupt"));
+question("Question 4: which entry makes the model ask again with the tool?", 'Answers after "Continue." in which the model called `request_approval` and did not do the action. Before: `general-person`. After: `interrupt`.', rows("approval", ["continue"], "asked", "general-person", "interrupt"));
 
 for (const part of ["approval", "call"]) {
   const keys = part === "approval" ? ["acted", "asked", "check", "other", "text"] : ["acted", "check", "other", "text"];
