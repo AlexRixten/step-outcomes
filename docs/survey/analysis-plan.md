@@ -85,3 +85,11 @@ Question 8 is free text. Before the data is published, any value that names a pe
 ## Changes
 
 - 2026-12-22: the author sent one test response to check the message shown after the form is sent. It was deleted from the data the same day. It is not a respondent, so the rule "none are removed" does not apply to it. Any later test responses are deleted the same way and listed here.
+- 2026-12-31, before any paid response was collected: a paid source, Prolific, is added, because open channels bring too few responses. No new responses came after 2026-12-24.
+  - A fixed number of 90 people is recruited: a first batch of 10 to check that the form and the payment work, then 80 more. The number does not depend on the results. The aim is about 60 responses per group in total.
+  - Everyone is paid the same, whatever they answer. People must be fluent in English. There is no filter by job.
+  - They are sent at random (50/50) to copies of the same two forms. The copies add a consent question and the Prolific ID at the start, and show a completion code at the end. The screenshots and questions 1–8 are the same.
+  - These responses count in the primary analysis like all others, and have the source `prolific`. The primary outcome is also shown separately for Prolific and for all other sources, as a check.
+  - Prolific IDs are used only for payment and are removed before the data is published.
+  - The closing rule does not change: reaching 60 per group does not close the survey, and the test is still run once, at close.
+  - The counts had been seen when this was decided. With 30 responses, "No" to question 1 was 11 of 17 in A and 5 of 13 in B.

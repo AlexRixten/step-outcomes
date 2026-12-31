@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>A small experiment</title>
+<script>
+  // The same split as ../index.html, for people from Prolific.
+  // The forms are copies with a consent question, the Prolific ID and a completion code.
+  // The key is shared with ../index.html, so a person who comes back sees the same picture.
+  (function () {
+    var forms = {
+      a: { url: "https://docs.google.com/forms/d/e/1FAIpQLSepXECc1eKZTjDfdfWrSuoHgPIvzFVpiuQKdVSejPEYMvvwYA/viewform", pid: "entry.452941125", source: "entry.103255313" },
+      b: { url: "https://docs.google.com/forms/d/e/1FAIpQLSdIqJ9jx_SmsqJJCt69yNskmwWhr1TkoUvJ-B_8ai3gvqUZFQ/viewform", pid: "entry.764628300", source: "entry.1757031212" }
+    };
+    var pid = new URLSearchParams(location.search).get("PROLIFIC_PID") || "";
+    if (!/^[A-Za-z0-9_-]{1,64}$/.test(pid)) pid = "";
+    var key = "step-outcomes-survey-group";
+    var group = null;
+    try { group = localStorage.getItem(key); } catch (e) {}
+    if (group !== "a" && group !== "b") {
+      group = Math.random() < 0.5 ? "a" : "b";
+      try { localStorage.setItem(key, group); } catch (e) {}
+    }
+    var form = forms[group];
+    // Without an ID the form still opens, and the person types it in.
+    location.replace(form.url + "?usp=pp_url&" + form.source + "=prolific" + (pid ? "&" + form.pid + "=" + pid : ""));
+  })();
+</script>
+</head>
+<body>
+<p>Opening the form…</p>
+<noscript><p>Please turn on JavaScript to open the form.</p></noscript>
+</body>
+</html>
