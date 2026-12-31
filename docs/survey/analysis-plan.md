@@ -93,3 +93,4 @@ Question 8 is free text. Before the data is published, any value that names a pe
   - Prolific IDs are used only for payment and are removed before the data is published.
   - The closing rule does not change: reaching 60 per group does not close the survey, and the test is still run once, at close.
   - The counts had been seen when this was decided. With 30 responses, "No" to question 1 was 11 of 17 in A and 5 of 13 in B.
+- 2026-12-31: the author sent one test response through the Prolific preview, in group B. It was deleted from the form and the data the same day, before the study was published.
